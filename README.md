@@ -39,13 +39,36 @@ Keep Oracle running, then run `mvn test` or run the tests from IntelliJ.
 
 When you're done, stop the app and run `docker compose down`. Your local Oracle data stays in the Docker volume.
 
+## Team rules
+
+### Branches and tickets
+
+- Work on your own feature branch. Use `feature/<ticket-id>-<your-name>-<ticket-name>` with the GitHub issue number and a short, lowercase name with hyphens. Example: `feature/12-haitham-barcode-decoder`.
+- Start each ticket from the latest `main`. Push your feature branch and merge into `main` through a PR.
+
+```powershell
+git checkout main
+git pull 
+git checkout -b feature/12-haitham-barcode-decoder
+```
+
+### Java and project structure
+
+- Use **camelCase** for variables, fields, and methods, like `customerService`, `stockQuantity`, and `findCustomerById`. Use **PascalCase** for classes and interfaces, like `CustomerService`, and **UPPER_SNAKE_CASE** for constants and enum values, like `MAX_STOCK` and `PENDING`.
+- Use lowercase package names for new packages. Keep controllers, services, and repositories in their own packages. Controllers handle HTTP, services handle business logic, and repositories handle database access.
+- Use constructor injection for Spring dependencies. Keep request and response DTOs in the `dto` package.
+- Put tests under `src/test/java` in the same package as the code they cover. Use JDK 17 and run `mvn test` before asking for review.
+- Keep `.env`, passwords, and generated build files such as `target/` out of commits.
+
+Workflow and Java conventions adapted from the [RedStack training repo](https://github.com/CodelineAtyab/RedStackExperimentProject).
+
 ## How to make a good PR
 
-1. **Create a feature branch from `main`.** Name it after the issue and what you're doing, like `feature/12-barcode-decoder`.
+1. **Use your ticket branch.** Open the PR from `feature/<ticket-id>-<ticket-name>` into `main`.
 2. **Keep the PR focused.** Open one PR per issue or small piece of work. Check **Files changed** for unrelated edits, `.env`, or generated files before asking for review.
 3. **Use a clear title.** Example: `Add validation for warehouse barcode scans`. Link the issue in the description. Use `Closes #12` if merging the PR completes that issue.
 4. **Explain what changed and how you tested it.** Include the test result. For an API change, give the request method, path, and expected response so a teammate can repeat the check in Postman.
-5. **Ask a teammate to review.** Open the PR into `main`, address the feedback, and get at least one approval before merging.
+5. **Ask a teammate to review.** Move the ticket to **Ready for Review** if it’s on the project board. Address the feedback and get at least one approval before squash-merging.
 
 Copy this when opening a PR:
 
