@@ -1,0 +1,74 @@
+package com.redstack_bazaar.Merge_and_Prey.Entities;
+
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+class InvoiceTest {
+
+	@Test
+	void constructorAndAccessorsPopulateAllFields() {
+		Instant issuedAt = Instant.parse("2026-12-07T15:00:00Z");
+		Invoice invoice = new Invoice(
+				"INV-2026-0001",
+				new BigDecimal("100.00"),
+				new BigDecimal("5.00"),
+				new BigDecimal("5.25"),
+				new BigDecimal("110.25"),
+				"/invoices/INV-2026-0001.pdf",
+				issuedAt
+		);
+
+		UUID id = UUID.randomUUID();
+		invoice.setId(id);
+
+		assertEquals(id, invoice.getId());
+		assertEquals("INV-2026-0001", invoice.getInvoiceNumber());
+		assertEquals(new BigDecimal("100.00"), invoice.getSubtotal());
+		assertEquals(new BigDecimal("5.00"), invoice.getFees());
+		assertEquals(new BigDecimal("5.25"), invoice.getVat());
+		assertEquals(new BigDecimal("110.25"), invoice.getTotal());
+		assertEquals("/invoices/INV-2026-0001.pdf", invoice.getFilePath());
+		assertEquals(issuedAt, invoice.getIssuedAt());
+	}
+
+	@Test
+	void onPrePersistSetsIssuedAtWhenNull() {
+		Invoice invoice = new Invoice(
+				"INV-2026-0002",
+				new BigDecimal("50.00"),
+				new BigDecimal("2.00"),
+				new BigDecimal("2.60"),
+				new BigDecimal("54.60"),
+				null,
+				null
+		);
+
+		invoice.onPrePersist();
+
+		assertNotNull(invoice.getIssuedAt());
+	}
+
+	@Test
+	void equalsComparesByNonNullId() {
+		UUID sharedId = UUID.randomUUID();
+		Invoice first = new Invoice();
+		first.setId(sharedId);
+
+		Invoice second = new Invoice();
+		second.setId(sharedId);
+
+		Invoice transientA = new Invoice();
+		Invoice transientB = new Invoice();
+
+		assertEquals(first, second);
+		assertEquals(first.hashCode(), second.hashCode());
+		assertNotEquals(transientA, transientB);
+	}
+}
