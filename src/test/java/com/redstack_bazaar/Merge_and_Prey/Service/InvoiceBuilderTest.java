@@ -45,4 +45,32 @@ class InvoiceBuilderTest {
 		assertEquals(new BigDecimal("44.742"), invoice.getTotal());
 		assertEquals("invoices/INV-2026-000123.txt", invoice.getFilePath());
 	}
+
+	// Verifies furniture adds 5.000 OMR per line and electronics adds 2% of line total
+	@Test
+	void buildsMixedFurnitureAndElectronicsInvoice() {
+		AppUser customer = new AppUser(
+				"Test Customer",
+				"customer@example.com",
+				"hash",
+				Role.CUSTOMER,
+				AuthProvider.LOCAL,
+				true
+		);
+		CustomerOrder order = new CustomerOrder(customer);
+		LocalDateTime issuedAt = LocalDateTime.of(2026, 12, 8, 8, 0);
+
+		Invoice invoice = InvoiceService.builder()
+				.order(order)
+				.invoiceNumber("INV-2026-000124")
+				.issuedAt(issuedAt)
+				.addLine(new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")))
+				.addLine(new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345")))
+				.build();
+
+		assertEquals(new BigDecimal("114.690"), invoice.getSubtotal());
+		assertEquals(new BigDecimal("5.494"), invoice.getFees());
+		assertEquals(new BigDecimal("6.009"), invoice.getVat());
+		assertEquals(new BigDecimal("126.193"), invoice.getTotal());
+	}
 }
