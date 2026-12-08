@@ -96,7 +96,8 @@ class InvoiceFileServiceTest {
 				mock(InvoiceRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
-				Clock.systemUTC()
+				Clock.systemUTC(),
+				new CategoryRuleRegistry()
 		);
 		AppUser customer = new AppUser(
 				"Test Customer",
