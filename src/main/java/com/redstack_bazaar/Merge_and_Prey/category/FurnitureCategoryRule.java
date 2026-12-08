@@ -8,7 +8,7 @@ public class FurnitureCategoryRule extends BaseCategoryRule{
     @Override
     protected void validateCategoryFields(Product product) {
         String mat = product.getMaterial();
-        if(mat.isBlank()){
+        if(mat == null ||mat.isBlank()){
             throw new IllegalArgumentException("Material is required");
         }
     }

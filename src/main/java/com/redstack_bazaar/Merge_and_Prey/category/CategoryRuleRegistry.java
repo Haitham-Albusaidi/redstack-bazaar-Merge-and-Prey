@@ -1,10 +1,11 @@
 package com.redstack_bazaar.Merge_and_Prey.category;
 
 import com.redstack_bazaar.Merge_and_Prey.enums.Category;
+import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.Map;
-
+@Component
 public class CategoryRuleRegistry {
     private final Map<Category, CategoryRule> rules = new HashMap<>();
 

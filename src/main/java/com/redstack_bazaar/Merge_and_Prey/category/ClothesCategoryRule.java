@@ -11,7 +11,7 @@ public class ClothesCategoryRule extends BaseCategoryRule{
     @Override
     protected void validateCategoryFields(Product product) {
         String siize = product.getSize();
-        if(siize.isBlank()){
+        if(siize == null || siize.isBlank()){
             throw new IllegalArgumentException("size is required for clothes.");
         }
         Set<String> allowedSizes = Set.of("XS", "S", "M", "L", "XL", "XXL");
