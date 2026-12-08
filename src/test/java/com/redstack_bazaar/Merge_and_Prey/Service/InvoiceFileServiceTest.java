@@ -55,7 +55,7 @@ class InvoiceFileServiceTest {
 		List<InvoiceLineItem> lines = List.of(
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
 		);
-		Invoice invoice = InvoiceService.builder()
+		Invoice invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
 				.invoiceNumber("INV-2026-000123")
 				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
@@ -114,7 +114,7 @@ class InvoiceFileServiceTest {
 				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
 		);
-		Invoice invoice = InvoiceService.builder()
+		Invoice invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
 				.invoiceNumber("INV-2026-000124")
 				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
