@@ -1,7 +1,9 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
+import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,16 +90,16 @@ public class InvoiceService {
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output
 	@Transactional
-	public Invoice generateInvoiceForOrder(UUID orderId, UUID customerId, List<InvoiceLineItem> lines) {
-		Optional<Invoice> existing = invoiceRepository.findByOrderId(orderId);
+	public Invoice generateInvoiceForOrder(CustomerOrder order, List<InvoiceLineItem> lines) {
+		Objects.requireNonNull(order, "order must not be null");
+		Optional<Invoice> existing = invoiceRepository.findByOrderId(order.getId());
 		if (existing.isPresent()) {
 			return existing.get();
 		}
 
 		String invoiceNumber = nextInvoiceNumber();
 		Invoice invoice = builder()
-				.orderId(orderId)
-				.customerId(customerId)
+				.order(order)
 				.invoiceNumber(invoiceNumber)
 				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
 				.addLines(lines)
@@ -114,7 +116,10 @@ public class InvoiceService {
 		Invoice invoice = invoiceRepository.findById(invoiceId)
 				.orElseThrow(() -> new InvoiceNotFoundException(invoiceId));
 
-		if (!isAdmin && (requesterId == null || !requesterId.equals(invoice.getCustomerId()))) {
+		UUID ownerId = invoice.getOrder() != null && invoice.getOrder().getCustomer() != null
+				? invoice.getOrder().getCustomer().getId()
+				: null;
+		if (!isAdmin && (requesterId == null || !requesterId.equals(ownerId))) {
 			throw new AccessDeniedException("You do not have permission to access this invoice");
 		}
 		return invoice;
@@ -174,10 +179,14 @@ public class InvoiceService {
 
 	// Formats the plain-text invoice body with line items and 3-decimal OMR totals
 	public String renderInvoiceText(Invoice invoice, List<InvoiceLineItem> lines) {
+		UUID orderId = invoice.getOrder() != null ? invoice.getOrder().getId() : null;
+		UUID customerId = invoice.getOrder() != null && invoice.getOrder().getCustomer() != null
+				? invoice.getOrder().getCustomer().getId()
+				: null;
 		StringBuilder sb = new StringBuilder();
 		sb.append("Invoice Number: ").append(invoice.getInvoiceNumber()).append('\n');
-		sb.append("Order ID: ").append(invoice.getOrderId()).append('\n');
-		sb.append("Customer ID: ").append(invoice.getCustomerId()).append('\n');
+		sb.append("Order ID: ").append(orderId).append('\n');
+		sb.append("Customer ID: ").append(customerId).append('\n');
 		sb.append("Issued At: ").append(invoice.getIssuedAt()).append('\n');
 		sb.append('\n');
 		sb.append("Items:\n");
@@ -250,23 +259,16 @@ public class InvoiceService {
 	 */
 	public static class Builder {
 
-		private UUID orderId;
-		private UUID customerId;
+		private CustomerOrder order;
 		private String invoiceNumber;
 		private String filePath;
-		private Instant issuedAt;
+		private LocalDateTime issuedAt;
 		private CategoryFeeCalculator feeCalculator = InvoiceService::defaultCategoryFee;
 		private final List<InvoiceLineItem> lines = new ArrayList<>();
 
-		// Sets the linked order ID
-		public Builder orderId(UUID orderId) {
-			this.orderId = orderId;
-			return this;
-		}
-
-		// Sets the owning customer ID
-		public Builder customerId(UUID customerId) {
-			this.customerId = customerId;
+		// Sets the linked CustomerOrder
+		public Builder order(CustomerOrder order) {
+			this.order = order;
 			return this;
 		}
 
@@ -283,7 +285,7 @@ public class InvoiceService {
 		}
 
 		// Sets the invoice issued timestamp
-		public Builder issuedAt(Instant issuedAt) {
+		public Builder issuedAt(LocalDateTime issuedAt) {
 			this.issuedAt = issuedAt;
 			return this;
 		}
@@ -309,8 +311,7 @@ public class InvoiceService {
 
 		// Builds the Invoice with calculated subtotal, fees, 5% VAT, and total
 		public Invoice build() {
-			Objects.requireNonNull(orderId, "orderId must not be null");
-			Objects.requireNonNull(customerId, "customerId must not be null");
+			Objects.requireNonNull(order, "order must not be null");
 			if (invoiceNumber == null || invoiceNumber.isBlank()) {
 				throw new IllegalStateException("invoiceNumber must not be blank");
 			}
@@ -330,14 +331,13 @@ public class InvoiceService {
 			BigDecimal vat = roundOmr(vatBase.multiply(VAT_RATE));
 			BigDecimal total = roundOmr(vatBase.add(vat));
 
-			Instant effectiveIssuedAt = issuedAt != null ? issuedAt : Instant.now();
+			LocalDateTime effectiveIssuedAt = issuedAt != null ? issuedAt : LocalDateTime.now();
 			String effectiveFilePath = (filePath != null && !filePath.isBlank())
 					? filePath
 					: INVOICES_PREFIX + invoiceNumber + ".txt";
 
 			return new Invoice(
-					orderId,
-					customerId,
+					order,
 					invoiceNumber,
 					subtotal,
 					fees,

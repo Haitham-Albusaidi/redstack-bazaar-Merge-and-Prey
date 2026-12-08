@@ -10,10 +10,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -29,77 +33,54 @@ public class Invoice {
 	@Column(name = "id", updatable = false, nullable = false)
 	private UUID id;
 
-
-	@OneToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "order_id", nullable = false, unique = true)
-	private CustomerOrder order;
-
-	@Transient
-	private UUID orderId;
-
-	@Column(name = "customer_id", nullable = false)
-	private UUID customerId;
-
-	@Column(name = "invoice_number", nullable = false, unique = true, length = 64)
+	@NotBlank
+	@Size(max = 32)
+	@Column(name = "invoice_number", nullable = false, unique = true, length = 32)
 	private String invoiceNumber;
 
+	@NotNull
+	@PositiveOrZero
+	@Digits(integer = 16, fraction = 3)
 	@Column(name = "subtotal", nullable = false, precision = 19, scale = 3)
 	private BigDecimal subtotal;
 
+	@NotNull
+	@PositiveOrZero
+	@Digits(integer = 16, fraction = 3)
 	@Column(name = "fees", nullable = false, precision = 19, scale = 3)
 	private BigDecimal fees;
 
+	@NotNull
+	@PositiveOrZero
+	@Digits(integer = 16, fraction = 3)
 	@Column(name = "vat", nullable = false, precision = 19, scale = 3)
 	private BigDecimal vat;
 
+	@NotNull
+	@PositiveOrZero
+	@Digits(integer = 16, fraction = 3)
 	@Column(name = "total", nullable = false, precision = 19, scale = 3)
 	private BigDecimal total;
 
-	@Column(name = "file_path", length = 500)
+	@NotBlank
+	@Size(max = 512)
+	@Column(name = "file_path", nullable = false, length = 512)
 	private String filePath;
 
+	@NotNull
 	@Column(name = "issued_at", nullable = false)
-	private Instant issuedAt;
+	private LocalDateTime issuedAt;
+
+	@NotNull
+	@OneToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "order_id", nullable = false, unique = true)
+	private CustomerOrder order;
 
 	// Default JPA constructor
 	protected Invoice() {
 	}
 
-	// Creates an invoice with all billing fields
-	public Invoice(
-			String invoiceNumber,
-			BigDecimal subtotal,
-			BigDecimal fees,
-			BigDecimal vat,
-			BigDecimal total,
-			String filePath,
-			Instant issuedAt) {
-		this(null, null, invoiceNumber, subtotal, fees, vat, total, filePath, issuedAt);
-	}
-
-	// Creates an invoice with order and customer ownership references
-	public Invoice(
-			UUID orderId,
-			UUID customerId,
-			String invoiceNumber,
-			BigDecimal subtotal,
-			BigDecimal fees,
-			BigDecimal vat,
-			BigDecimal total,
-			String filePath,
-			Instant issuedAt) {
-		this.orderId = orderId;
-		this.customerId = customerId;
-		this.invoiceNumber = invoiceNumber;
-		this.subtotal = subtotal;
-		this.fees = fees;
-		this.vat = vat;
-		this.total = total;
-		this.filePath = filePath;
-		this.issuedAt = issuedAt;
-	}
-
-	// Creates an invoice linked one-to-one with a persisted CustomerOrder
+	// Creates an invoice with all billing fields and linked customer order
 	public Invoice(
 			CustomerOrder order,
 			String invoiceNumber,
@@ -108,7 +89,8 @@ public class Invoice {
 			BigDecimal vat,
 			BigDecimal total,
 			String filePath,
-			Instant issuedAt) {
+			LocalDateTime issuedAt) {
+		this.order = order;
 		this.invoiceNumber = invoiceNumber;
 		this.subtotal = subtotal;
 		this.fees = fees;
@@ -116,14 +98,13 @@ public class Invoice {
 		this.total = total;
 		this.filePath = filePath;
 		this.issuedAt = issuedAt;
-		setOrder(order);
 	}
 
-	// Sets issuedAt automatically when persisting if not provided
+	// Sets issuedAt server-side when persisting if not provided
 	@PrePersist
 	void onPrePersist() {
 		if (issuedAt == null) {
-			issuedAt = Instant.now();
+			issuedAt = LocalDateTime.now();
 		}
 	}
 
@@ -136,45 +117,15 @@ public class Invoice {
 	public void setId(UUID id) {
 		this.id = id;
 	}
-	
 
 	// Returns the linked CustomerOrder
 	public CustomerOrder getOrder() {
 		return order;
 	}
 
-	// Links this invoice one-to-one with a CustomerOrder and syncs order/customer IDs
+	// Links this invoice one-to-one with a CustomerOrder
 	public void setOrder(CustomerOrder order) {
 		this.order = order;
-		if (order != null) {
-			this.orderId = order.getId();
-			if (order.getCustomer() != null) {
-				this.customerId = order.getCustomer().getId();
-			}
-		}
-	}
-
-	// Returns the linked order UUID
-	public UUID getOrderId() {
-		return order != null && order.getId() != null ? order.getId() : orderId;
-	}
-
-	// Sets the linked order UUID
-	public void setOrderId(UUID orderId) {
-		this.orderId = orderId;
-	}
-
-	// Returns the owning customer UUID
-	public UUID getCustomerId() {
-		if (customerId != null) {
-			return customerId;
-		}
-		return order != null && order.getCustomer() != null ? order.getCustomer().getId() : null;
-	}
-
-	// Sets the owning customer UUID
-	public void setCustomerId(UUID customerId) {
-		this.customerId = customerId;
 	}
 
 	// Returns the unique invoice number
@@ -238,12 +189,12 @@ public class Invoice {
 	}
 
 	// Returns when the invoice was issued
-	public Instant getIssuedAt() {
+	public LocalDateTime getIssuedAt() {
 		return issuedAt;
 	}
 
 	// Sets when the invoice was issued
-	public void setIssuedAt(Instant issuedAt) {
+	public void setIssuedAt(LocalDateTime issuedAt) {
 		this.issuedAt = issuedAt;
 	}
 

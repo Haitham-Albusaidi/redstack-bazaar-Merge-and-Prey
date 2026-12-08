@@ -1,12 +1,15 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
+import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
+import com.redstack_bazaar.Merge_and_Prey.enums.AuthProvider;
+import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -15,14 +18,20 @@ class InvoiceBuilderTest {
 	// Verifies mixed-category totals, 3-decimal OMR HALF_UP rounding, and VAT base (subtotal + fees)
 	@Test
 	void buildsMixedCategoryInvoiceMatchingWorkedExample() {
-		UUID orderId = UUID.randomUUID();
-		UUID customerId = UUID.randomUUID();
-		Instant issuedAt = Instant.parse("2026-12-08T08:00:00Z");
+		AppUser customer = new AppUser(
+				"Test Customer",
+				"customer@example.com",
+				"hash",
+				Role.CUSTOMER,
+				AuthProvider.LOCAL,
+				true
+		);
+		CustomerOrder order = new CustomerOrder(customer);
+		LocalDateTime issuedAt = LocalDateTime.of(2026, 12, 8, 8, 0);
 
 		// VAT base policy: VAT (5%) is calculated on (subtotal + category fees) and rounded HALF_UP to 3 decimals.
 		Invoice invoice = InvoiceService.builder()
-				.orderId(orderId)
-				.customerId(customerId)
+				.order(order)
 				.invoiceNumber("INV-2026-000123")
 				.issuedAt(issuedAt)
 				.addLine(new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345")))
