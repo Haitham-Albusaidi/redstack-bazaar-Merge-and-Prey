@@ -32,7 +32,8 @@ public class AdminService {
 		this.vendorProfileRepository = vendorProfileRepository;
 	}
 
-	// Changes a user's role, an admin cannot change their own role so the store never loses its admin by mistake
+	// Changes a user's role, an admin cannot change their own role so the store never loses its admin by mistake,
+	// and a user can only become a VENDOR if they already have a vendor shop to approve
 	@Transactional
 	public UserResponse changeRole(UUID adminId, UUID userId, Role newRole) {
 		if (userId.equals(adminId)) {
@@ -41,13 +42,17 @@ public class AdminService {
 		AppUser user = appUserRepository.findById(userId)
 				.orElseThrow(() -> new AuthService.UserNotFoundException(userId));
 
+		VendorStatus vendorStatus = vendorProfileRepository.findByUser_Id(userId)
+				.map(VendorProfile::getStatus)
+				.orElse(null);
+		if (newRole == Role.VENDOR && vendorStatus == null) {
+			throw new InvalidAdminActionException("User has no vendor shop, so they cannot become a VENDOR. Sign up as a vendor with a shopName instead");
+		}
+
 		Role oldRole = user.getRole();
 		user.setRole(newRole);
 		log.info("Admin {} changed the role of user {} from {} to {}", adminId, userId, oldRole, newRole);
 
-		VendorStatus vendorStatus = vendorProfileRepository.findByUser_Id(userId)
-				.map(VendorProfile::getStatus)
-				.orElse(null);
 		return new UserResponse(user.getId(), user.getFullName(), user.getEmail(), user.getRole(),
 				newRole == Role.VENDOR ? vendorStatus : null);
 	}

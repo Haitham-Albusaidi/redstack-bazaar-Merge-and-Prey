@@ -73,6 +73,32 @@ class AdminServiceTest {
 	}
 
 	@Test
+	void changeRoleToVendorWithoutShopIsRejected() {
+		UUID userId = UUID.randomUUID();
+		AppUser user = user(userId, Role.CUSTOMER);
+		when(appUserRepository.findById(userId)).thenReturn(Optional.of(user));
+		when(vendorProfileRepository.findByUser_Id(userId)).thenReturn(Optional.empty());
+
+		assertThrows(AdminService.InvalidAdminActionException.class,
+				() -> adminService.changeRole(adminId, userId, Role.VENDOR));
+		assertEquals(Role.CUSTOMER, user.getRole());
+	}
+
+	@Test
+	void changeRoleToVendorWithShopKeepsShopStatus() {
+		UUID userId = UUID.randomUUID();
+		AppUser user = user(userId, Role.CUSTOMER);
+		VendorProfile profile = new VendorProfile("Salim Toys", user);
+		when(appUserRepository.findById(userId)).thenReturn(Optional.of(user));
+		when(vendorProfileRepository.findByUser_Id(userId)).thenReturn(Optional.of(profile));
+
+		UserResponse response = adminService.changeRole(adminId, userId, Role.VENDOR);
+
+		assertEquals(Role.VENDOR, response.role());
+		assertEquals(VendorStatus.PENDING, response.vendorStatus());
+	}
+
+	@Test
 	void approveVendorSetsApproved() {
 		UUID vendorId = UUID.randomUUID();
 		AppUser owner = user(UUID.randomUUID(), Role.VENDOR);
