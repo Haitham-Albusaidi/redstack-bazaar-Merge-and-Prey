@@ -1,6 +1,8 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,6 +35,13 @@ public class InvoiceService {
 		this.invoiceNumberGenerator = invoiceNumberGenerator;
 		this.categoryFeeCalculator = categoryFeeCalculator;
 		this.eventPublisher = eventPublisher;
+	}
+
+	// Generates an invoice from a request DTO and maps the result to a response DTO
+	@Transactional
+	public InvoiceResponse generateInvoice(GenerateInvoiceRequest request) {
+		Invoice invoice = generateInvoiceForOrder(request.orderId(), request.customerId(), request.lines());
+		return InvoiceResponse.from(invoice);
 	}
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output

@@ -1,9 +1,12 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceFileService;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceNotFoundException;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
+import jakarta.validation.Valid;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -17,6 +20,8 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,6 +46,13 @@ public class InvoiceController {
 	public InvoiceController(InvoiceService invoiceService, InvoiceFileService invoiceFileService) {
 		this.invoiceService = invoiceService;
 		this.invoiceFileService = invoiceFileService;
+	}
+
+	// Generates an invoice from a validated request DTO and returns its metadata
+	@PostMapping
+	public ResponseEntity<InvoiceResponse> generateInvoice(@Valid @RequestBody GenerateInvoiceRequest request) {
+		InvoiceResponse response = invoiceService.generateInvoice(request);
+		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
 
 	// Downloads an invoice text file after verifying customer ownership or admin role
