@@ -1,9 +1,34 @@
 package com.redstack_bazaar.Merge_and_Prey.repository;
 
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UUID> {
+
+	@EntityGraph(attributePaths = {"customer", "items.product.vendor.user"})
+	@Query("SELECT DISTINCT customerOrder FROM CustomerOrder customerOrder")
+	List<CustomerOrder> findAllWithItemsAndProducts();
+
+	@EntityGraph(attributePaths = {"customer", "items.product.vendor.user"})
+	@Query("SELECT DISTINCT customerOrder FROM CustomerOrder customerOrder "
+			+ "WHERE customerOrder.customer.id = :customerId")
+	List<CustomerOrder> findAllByCustomerIdWithItems(@Param("customerId") UUID customerId);
+
+	@EntityGraph(attributePaths = {"customer", "items.product.vendor.user"})
+	@Query("SELECT DISTINCT customerOrder FROM CustomerOrder customerOrder "
+			+ "JOIN customerOrder.items orderItem "
+			+ "WHERE orderItem.product.vendor.user.id = :vendorId")
+	List<CustomerOrder> findAllForVendor(@Param("vendorId") UUID vendorId);
+
+	@EntityGraph(attributePaths = {"customer", "items.product.vendor.user"})
+	@Query("SELECT customerOrder FROM CustomerOrder customerOrder "
+			+ "WHERE customerOrder.id = :orderId")
+	Optional<CustomerOrder> findByIdWithItems(@Param("orderId") UUID orderId);
 }
