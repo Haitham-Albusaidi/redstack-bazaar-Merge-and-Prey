@@ -107,6 +107,26 @@ public class Invoice {
 	}
 	
 
+	// Returns the linked order UUID
+	public UUID getOrderId() {
+		return orderId;
+	}
+
+	// Sets the linked order UUID
+	public void setOrderId(UUID orderId) {
+		this.orderId = orderId;
+	}
+
+	// Returns the owning customer UUID
+	public UUID getCustomerId() {
+		return customerId;
+	}
+
+	// Sets the owning customer UUID
+	public void setCustomerId(UUID customerId) {
+		this.customerId = customerId;
+	}
+
 	// Returns the unique invoice number
 	public String getInvoiceNumber() {
 		return invoiceNumber;
