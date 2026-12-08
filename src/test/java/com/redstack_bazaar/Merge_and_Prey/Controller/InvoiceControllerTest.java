@@ -75,13 +75,13 @@ class InvoiceControllerTest {
 				new InvoiceLineItem("Glass Vase", "FRAGILE", 1, new BigDecimal("7.115"))
 		);
 
-		invoice = invoiceService.calculateInvoice(
-				UUID.randomUUID(),
-				ownerId,
-				"INV-2026-000123",
-				lines,
-				Instant.parse("2026-12-08T08:00:00Z")
-		);
+		invoice = InvoiceService.builder()
+				.orderId(UUID.randomUUID())
+				.customerId(ownerId)
+				.invoiceNumber("INV-2026-000123")
+				.issuedAt(Instant.parse("2026-12-08T08:00:00Z"))
+				.addLines(lines)
+				.build();
 		invoice.setId(invoiceId);
 
 		invoiceService.writeInvoiceFile(invoice, lines);

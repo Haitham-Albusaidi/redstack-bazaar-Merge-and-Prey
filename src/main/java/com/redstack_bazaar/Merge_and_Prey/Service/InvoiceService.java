@@ -29,6 +29,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -110,51 +111,17 @@ public class InvoiceService {
 		}
 
 		String invoiceNumber = nextInvoiceNumber();
-		Invoice invoice = calculateInvoice(orderId, customerId, invoiceNumber, lines, Instant.now(clock));
+		Invoice invoice = builder()
+				.orderId(orderId)
+				.customerId(customerId)
+				.invoiceNumber(invoiceNumber)
+				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
+				.addLines(lines)
+				.build();
 
 		Invoice saved = invoiceRepository.saveAndFlush(invoice);
 		eventPublisher.publishEvent(new InvoiceCreatedEvent(saved, List.copyOf(lines)));
 		return saved;
-	}
-
-	// Calculates OMR totals and assembles an Invoice using the entity's chained setters
-	public Invoice calculateInvoice(
-			UUID orderId,
-			UUID customerId,
-			String invoiceNumber,
-			List<InvoiceLineItem> lines,
-			Instant issuedAt) {
-		Objects.requireNonNull(orderId, "orderId must not be null");
-		Objects.requireNonNull(customerId, "customerId must not be null");
-		if (invoiceNumber == null || invoiceNumber.isBlank()) {
-			throw new IllegalArgumentException("invoiceNumber must not be blank");
-		}
-		if (lines == null || lines.isEmpty()) {
-			throw new IllegalArgumentException("Invoice requires at least one line item");
-		}
-
-		BigDecimal subtotal = BigDecimal.ZERO.setScale(OMR_SCALE, OMR_ROUNDING);
-		BigDecimal fees = BigDecimal.ZERO.setScale(OMR_SCALE, OMR_ROUNDING);
-
-		for (InvoiceLineItem line : lines) {
-			subtotal = subtotal.add(roundOmr(line.lineTotal()));
-			fees = fees.add(roundOmr(defaultCategoryFee(line)));
-		}
-
-		BigDecimal vatBase = subtotal.add(fees);
-		BigDecimal vat = roundOmr(vatBase.multiply(VAT_RATE));
-		BigDecimal total = roundOmr(vatBase.add(vat));
-
-		return Invoice.builder()
-				.orderId(orderId)
-				.customerId(customerId)
-				.invoiceNumber(invoiceNumber)
-				.subtotal(subtotal)
-				.fees(fees)
-				.vat(vat)
-				.total(total)
-				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
-				.issuedAt(issuedAt != null ? issuedAt : Instant.now(clock));
 	}
 
 	// Loads an invoice and verifies customer ownership or admin access before file resolution
@@ -254,6 +221,11 @@ public class InvoiceService {
 		return amount.setScale(OMR_SCALE, OMR_ROUNDING);
 	}
 
+	// Creates a new chained invoice builder
+	public static Builder builder() {
+		return new Builder();
+	}
+
 	// Calculates the default category fee for a line item until Issue #14 is merged
 	private static BigDecimal defaultCategoryFee(InvoiceLineItem lineItem) {
 		String key = lineItem.category().trim().toUpperCase(Locale.ROOT);
@@ -286,6 +258,120 @@ public class InvoiceService {
 			Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 		} catch (AtomicMoveNotSupportedException ex) {
 			Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	/**
+	 * Strategy for calculating per-line category fees (integration point for Issue #14).
+	 */
+	@FunctionalInterface
+	public interface CategoryFeeCalculator {
+
+		// Calculates the category fee for a single order line
+		BigDecimal calculateLineFee(InvoiceLineItem lineItem);
+	}
+
+	/**
+	 * Chained builder for assembling an {@link Invoice} from stored order lines.
+	 */
+	public static class Builder {
+
+		private UUID orderId;
+		private UUID customerId;
+		private String invoiceNumber;
+		private String filePath;
+		private Instant issuedAt;
+		private CategoryFeeCalculator feeCalculator = InvoiceService::defaultCategoryFee;
+		private final List<InvoiceLineItem> lines = new ArrayList<>();
+
+		// Sets the linked order ID
+		public Builder orderId(UUID orderId) {
+			this.orderId = orderId;
+			return this;
+		}
+
+		// Sets the owning customer ID
+		public Builder customerId(UUID customerId) {
+			this.customerId = customerId;
+			return this;
+		}
+
+		// Sets the generated invoice number
+		public Builder invoiceNumber(String invoiceNumber) {
+			this.invoiceNumber = invoiceNumber;
+			return this;
+		}
+
+		// Sets the relative file path under invoices/
+		public Builder filePath(String filePath) {
+			this.filePath = filePath;
+			return this;
+		}
+
+		// Sets the invoice issued timestamp
+		public Builder issuedAt(Instant issuedAt) {
+			this.issuedAt = issuedAt;
+			return this;
+		}
+
+		// Sets a custom category fee calculator
+		public Builder feeCalculator(CategoryFeeCalculator feeCalculator) {
+			this.feeCalculator = Objects.requireNonNull(feeCalculator, "feeCalculator must not be null");
+			return this;
+		}
+
+		// Adds a single order line item
+		public Builder addLine(InvoiceLineItem lineItem) {
+			this.lines.add(Objects.requireNonNull(lineItem, "lineItem must not be null"));
+			return this;
+		}
+
+		// Adds all order line items
+		public Builder addLines(List<InvoiceLineItem> lineItems) {
+			Objects.requireNonNull(lineItems, "lineItems must not be null");
+			lineItems.forEach(this::addLine);
+			return this;
+		}
+
+		// Builds the Invoice with calculated subtotal, fees, 5% VAT, and total
+		public Invoice build() {
+			Objects.requireNonNull(orderId, "orderId must not be null");
+			Objects.requireNonNull(customerId, "customerId must not be null");
+			if (invoiceNumber == null || invoiceNumber.isBlank()) {
+				throw new IllegalStateException("invoiceNumber must not be blank");
+			}
+			if (lines.isEmpty()) {
+				throw new IllegalStateException("Invoice requires at least one line item");
+			}
+
+			BigDecimal subtotal = BigDecimal.ZERO.setScale(OMR_SCALE, OMR_ROUNDING);
+			BigDecimal fees = BigDecimal.ZERO.setScale(OMR_SCALE, OMR_ROUNDING);
+
+			for (InvoiceLineItem line : lines) {
+				subtotal = subtotal.add(roundOmr(line.lineTotal()));
+				fees = fees.add(roundOmr(feeCalculator.calculateLineFee(line)));
+			}
+
+			BigDecimal vatBase = subtotal.add(fees);
+			BigDecimal vat = roundOmr(vatBase.multiply(VAT_RATE));
+			BigDecimal total = roundOmr(vatBase.add(vat));
+
+			Instant effectiveIssuedAt = issuedAt != null ? issuedAt : Instant.now();
+			String effectiveFilePath = (filePath != null && !filePath.isBlank())
+					? filePath
+					: INVOICES_PREFIX + invoiceNumber + ".txt";
+
+			return new Invoice(
+					orderId,
+					customerId,
+					invoiceNumber,
+					subtotal,
+					fees,
+					vat,
+					total,
+					effectiveFilePath,
+					effectiveIssuedAt
+			);
 		}
 	}
 

@@ -40,13 +40,13 @@ class InvoiceFileServiceTest {
 		List<InvoiceLineItem> lines = List.of(
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
 		);
-		Invoice invoice = invoiceService.calculateInvoice(
-				UUID.randomUUID(),
-				UUID.randomUUID(),
-				"INV-2026-000123",
-				lines,
-				Instant.parse("2026-12-08T08:00:00Z")
-		);
+		Invoice invoice = InvoiceService.builder()
+				.orderId(UUID.randomUUID())
+				.customerId(UUID.randomUUID())
+				.invoiceNumber("INV-2026-000123")
+				.issuedAt(Instant.parse("2026-12-08T08:00:00Z"))
+				.addLines(lines)
+				.build();
 
 		Path firstWrite = invoiceService.writeInvoiceFile(invoice, lines);
 		String firstContent = Files.readString(firstWrite);
