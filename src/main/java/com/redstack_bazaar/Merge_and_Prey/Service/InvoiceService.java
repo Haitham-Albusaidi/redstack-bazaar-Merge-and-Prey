@@ -53,6 +53,7 @@ public class InvoiceService {
 	public static final int OMR_SCALE = 3;
 	public static final RoundingMode OMR_ROUNDING = RoundingMode.HALF_UP;
 	public static final BigDecimal VAT_RATE = new BigDecimal("0.05");
+	public static final BigDecimal FURNITURE_LINE_FEE = new BigDecimal("5.000");
 
 	private static final String INVOICES_PREFIX = "invoices/";
 	private static final Map<String, BigDecimal> DEFAULT_CATEGORY_FEE_RATES = Map.of(
@@ -219,9 +220,12 @@ public class InvoiceService {
 		return new Builder();
 	}
 
-	// Calculates the default category fee for a line item until Issue #14 is merged
+	// Calculates the category fee per line: FURNITURE adds 5.000 OMR per line; percentage categories multiply lineTotal
 	private static BigDecimal defaultCategoryFee(InvoiceLineItem lineItem) {
 		String key = lineItem.category().trim().toUpperCase(Locale.ROOT);
+		if ("FURNITURE".equals(key)) {
+			return FURNITURE_LINE_FEE;
+		}
 		BigDecimal rate = DEFAULT_CATEGORY_FEE_RATES.getOrDefault(key, BigDecimal.ZERO);
 		return lineItem.lineTotal().multiply(rate);
 	}
