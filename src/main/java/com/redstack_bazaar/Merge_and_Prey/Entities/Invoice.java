@@ -61,6 +61,11 @@ public class Invoice {
 	protected Invoice() {
 	}
 
+	// Creates a new Invoice instance for chained building
+	public static Invoice builder() {
+		return new Invoice();
+	}
+
 	// Creates an invoice with all billing fields
 	public Invoice(
 			String invoiceNumber,
@@ -201,6 +206,60 @@ public class Invoice {
 	// Sets when the invoice was issued
 	public void setIssuedAt(Instant issuedAt) {
 		this.issuedAt = issuedAt;
+	}
+
+	// Chains the order ID onto this invoice
+	public Invoice orderId(UUID orderId) {
+		this.orderId = orderId;
+		return this;
+	}
+
+	// Chains the customer ID onto this invoice
+	public Invoice customerId(UUID customerId) {
+		this.customerId = customerId;
+		return this;
+	}
+
+	// Chains the invoice number onto this invoice
+	public Invoice invoiceNumber(String invoiceNumber) {
+		this.invoiceNumber = invoiceNumber;
+		return this;
+	}
+
+	// Chains the subtotal onto this invoice
+	public Invoice subtotal(BigDecimal subtotal) {
+		this.subtotal = subtotal;
+		return this;
+	}
+
+	// Chains the fees onto this invoice
+	public Invoice fees(BigDecimal fees) {
+		this.fees = fees;
+		return this;
+	}
+
+	// Chains the VAT onto this invoice
+	public Invoice vat(BigDecimal vat) {
+		this.vat = vat;
+		return this;
+	}
+
+	// Chains the total onto this invoice
+	public Invoice total(BigDecimal total) {
+		this.total = total;
+		return this;
+	}
+
+	// Chains the file path onto this invoice
+	public Invoice filePath(String filePath) {
+		this.filePath = filePath;
+		return this;
+	}
+
+	// Chains the issued timestamp onto this invoice
+	public Invoice issuedAt(Instant issuedAt) {
+		this.issuedAt = issuedAt;
+		return this;
 	}
 
 	// Compares persisted invoices by UUID
