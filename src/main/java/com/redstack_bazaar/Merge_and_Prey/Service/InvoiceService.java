@@ -4,13 +4,12 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
-import com.redstack_bazaar.Merge_and_Prey.Entities.InvoiceNumberCounter;
-import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceNumberCounterRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Handles invoice calculation, thread-safe numbering, transactional persistence,
+ * Handles invoice calculation, Oracle-sequence numbering, transactional persistence,
  * post-commit text file generation, and authorized invoice retrieval.
  *
  * <p>OMR Rounding Policy:
@@ -58,6 +57,8 @@ public class InvoiceService {
 	public static final BigDecimal VAT_RATE = new BigDecimal("0.05");
 
 	private static final String INVOICES_PREFIX = "invoices/";
+	private static final String CREATE_SEQUENCE_SQL =
+			"CREATE SEQUENCE invoice_number_seq START WITH 1 INCREMENT BY 1 NOCACHE";
 	private static final Map<String, BigDecimal> DEFAULT_CATEGORY_FEE_RATES = Map.of(
 			"ELECTRONICS", new BigDecimal("0.020"),
 			"FRAGILE", new BigDecimal("0.030"),
@@ -66,31 +67,40 @@ public class InvoiceService {
 	);
 
 	private final InvoiceRepository invoiceRepository;
-	private final InvoiceNumberCounterRepository counterRepository;
 	private final ApplicationEventPublisher eventPublisher;
+	private final EntityManager entityManager;
 	private final Path invoicesRoot;
 	private final Clock clock;
 
-	// Injects repositories, event publisher, and invoices directory for Spring
+	// Injects repository, event publisher, entity manager, and invoices directory for Spring
 	@Autowired
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
-			InvoiceNumberCounterRepository counterRepository,
 			ApplicationEventPublisher eventPublisher,
+			EntityManager entityManager,
 			@Value("${app.invoices.dir:invoices}") String invoicesDir) {
-		this(invoiceRepository, counterRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC());
+		this(invoiceRepository, eventPublisher, entityManager, Path.of(invoicesDir), Clock.systemUTC());
 	}
 
-	// Creates the service with injectable root path and clock
+	// Creates the service with injectable root path and clock for unit tests
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
-			InvoiceNumberCounterRepository counterRepository,
 			ApplicationEventPublisher eventPublisher,
 			Path invoicesRoot,
 			Clock clock) {
+		this(invoiceRepository, eventPublisher, null, invoicesRoot, clock);
+	}
+
+	// Internal constructor wiring all dependencies
+	private InvoiceService(
+			InvoiceRepository invoiceRepository,
+			ApplicationEventPublisher eventPublisher,
+			EntityManager entityManager,
+			Path invoicesRoot,
+			Clock clock) {
 		this.invoiceRepository = invoiceRepository;
-		this.counterRepository = counterRepository;
 		this.eventPublisher = eventPublisher;
+		this.entityManager = entityManager;
 		this.invoicesRoot = invoicesRoot.toAbsolutePath().normalize();
 		this.clock = clock;
 	}
@@ -136,11 +146,11 @@ public class InvoiceService {
 		return invoice;
 	}
 
-	// Allocates the next thread-safe invoice number for the current year
+	// Allocates the next invoice number from the Oracle sequence in INV-YYYY-XXXXXX format
 	@Transactional
 	public String nextInvoiceNumber() {
 		int year = Year.now(clock).getValue();
-		long sequence = nextSequenceValue(year);
+		long sequence = nextSequenceValue();
 		return formatInvoiceNumber(year, sequence);
 	}
 
@@ -233,22 +243,33 @@ public class InvoiceService {
 		return lineItem.lineTotal().multiply(rate);
 	}
 
-	// Increments the locked yearly counter, creating the row if missing
-	private long nextSequenceValue(int year) {
-		InvoiceNumberCounter counter = counterRepository.findWithLockByCounterYear(year)
-				.orElseGet(() -> initializeYearCounter(year));
-		long next = counter.nextValue();
-		counterRepository.saveAndFlush(counter);
-		return next;
+	// Queries the Oracle sequence, creating it first if missing
+	private long nextSequenceValue() {
+		try {
+			Long value = invoiceRepository.nextInvoiceSequenceValue();
+			if (value == null) {
+				throw new IllegalStateException("Oracle sequence invoice_number_seq returned null");
+			}
+			return value;
+		} catch (DataAccessException ex) {
+			if (entityManager == null) {
+				throw ex;
+			}
+			ensureSequenceExists();
+			Long value = invoiceRepository.nextInvoiceSequenceValue();
+			if (value == null) {
+				throw new IllegalStateException("Oracle sequence invoice_number_seq returned null");
+			}
+			return value;
+		}
 	}
 
-	// Safely initializes a counter row if another transaction inserted it first
-	private InvoiceNumberCounter initializeYearCounter(int year) {
+	// Creates invoice_number_seq in Oracle if it does not already exist
+	private void ensureSequenceExists() {
 		try {
-			return counterRepository.saveAndFlush(new InvoiceNumberCounter(year, 0L));
-		} catch (DataIntegrityViolationException ex) {
-			return counterRepository.findWithLockByCounterYear(year)
-					.orElseThrow(() -> ex);
+			entityManager.createNativeQuery(CREATE_SEQUENCE_SQL).executeUpdate();
+		} catch (RuntimeException ignored) {
+			// Ignore if another concurrent session created the sequence first
 		}
 	}
 

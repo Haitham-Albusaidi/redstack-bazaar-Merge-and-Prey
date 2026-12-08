@@ -2,9 +2,7 @@ package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
-import com.redstack_bazaar.Merge_and_Prey.Entities.InvoiceNumberCounter;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
-import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceNumberCounterRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +43,6 @@ class InvoiceControllerTest {
 	Path tempDir;
 
 	private InvoiceRepository invoiceRepository;
-	private InvoiceNumberCounterRepository counterRepository;
 	private InvoiceService invoiceService;
 	private MockMvc mockMvc;
 
@@ -57,11 +54,9 @@ class InvoiceControllerTest {
 	@BeforeEach
 	void setUp() {
 		invoiceRepository = mock(InvoiceRepository.class);
-		counterRepository = mock(InvoiceNumberCounterRepository.class);
 		Clock fixedClock = Clock.fixed(Instant.parse("2026-12-08T08:00:00Z"), ZoneOffset.UTC);
 		invoiceService = spy(new InvoiceService(
 				invoiceRepository,
-				counterRepository,
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				fixedClock
@@ -139,9 +134,7 @@ class InvoiceControllerTest {
 		UUID orderId = UUID.randomUUID();
 		UUID customerId = UUID.randomUUID();
 		when(invoiceRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
-		when(counterRepository.findWithLockByCounterYear(2026))
-				.thenReturn(Optional.of(new InvoiceNumberCounter(2026, 123L)));
-		when(counterRepository.saveAndFlush(any(InvoiceNumberCounter.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(invoiceRepository.nextInvoiceSequenceValue()).thenReturn(124L);
 		when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> {
 			Invoice saved = inv.getArgument(0);
 			saved.setId(UUID.randomUUID());

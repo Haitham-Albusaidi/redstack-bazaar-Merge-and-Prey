@@ -2,7 +2,6 @@ package com.redstack_bazaar.Merge_and_Prey.Service;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
-import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceNumberCounterRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,7 +31,6 @@ class InvoiceFileServiceTest {
 	void writesAndRetriesInvoiceTextFileIdempotently() throws IOException {
 		InvoiceService invoiceService = new InvoiceService(
 				mock(InvoiceRepository.class),
-				mock(InvoiceNumberCounterRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				Clock.systemUTC()
@@ -69,7 +67,6 @@ class InvoiceFileServiceTest {
 	void rejectsPathTraversal() {
 		InvoiceService invoiceService = new InvoiceService(
 				mock(InvoiceRepository.class),
-				mock(InvoiceNumberCounterRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				Clock.systemUTC()
