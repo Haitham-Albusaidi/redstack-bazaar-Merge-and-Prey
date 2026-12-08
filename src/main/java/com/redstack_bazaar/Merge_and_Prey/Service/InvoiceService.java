@@ -3,6 +3,8 @@ package com.redstack_bazaar.Merge_and_Prey.Service;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,14 +68,16 @@ public class InvoiceService {
 	private final ApplicationEventPublisher eventPublisher;
 	private final Path invoicesRoot;
 	private final Clock clock;
+	private final CategoryRuleRegistry categoryRuleRegistry;
 
 	// Injects repository, event publisher, and invoices directory for Spring
 	@Autowired
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
 			ApplicationEventPublisher eventPublisher,
+			CategoryRuleRegistry categoryRuleRegistry,
 			@Value("${app.invoices.dir:invoices}") String invoicesDir) {
-		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC());
+		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC(), categoryRuleRegistry);
 	}
 
 	// Creates the service with injectable root path and clock for unit tests
@@ -81,11 +85,13 @@ public class InvoiceService {
 			InvoiceRepository invoiceRepository,
 			ApplicationEventPublisher eventPublisher,
 			Path invoicesRoot,
-			Clock clock) {
+			Clock clock,
+			CategoryRuleRegistry categoryRuleRegistry) {
 		this.invoiceRepository = invoiceRepository;
 		this.eventPublisher = eventPublisher;
 		this.invoicesRoot = invoicesRoot.toAbsolutePath().normalize();
 		this.clock = clock;
+		this.categoryRuleRegistry = categoryRuleRegistry;
 	}
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output
@@ -103,6 +109,12 @@ public class InvoiceService {
 				.invoiceNumber(invoiceNumber)
 				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
 				.addLines(lines)
+				.feeCalculator(line -> {
+					Category category = Category.valueOf(
+							line.category().trim().toUpperCase(Locale.ROOT)
+					);
+					return categoryRuleRegistry.getRule(category).extraFee(line.lineTotal());
+				})
 				.build();
 
 		Invoice saved = invoiceRepository.saveAndFlush(invoice);

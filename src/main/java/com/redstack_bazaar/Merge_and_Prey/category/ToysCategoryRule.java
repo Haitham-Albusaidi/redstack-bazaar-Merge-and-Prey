@@ -9,7 +9,7 @@ public class ToysCategoryRule extends BaseCategoryRule{
     protected void validateCategoryFields(Product product) {
         Integer age = product.getMinAge();
         if(age == null || (age<0 || age >18)){
-            throw new IllegalArgumentException("age is required or too old or too young.");
+            throw new IllegalArgumentException("minAge is required and must be between 0 and 18.");
         }
     }
 

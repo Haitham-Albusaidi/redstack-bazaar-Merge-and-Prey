@@ -1,5 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
+
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
@@ -36,7 +38,8 @@ class InvoiceFileServiceTest {
 				mock(InvoiceRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
-				Clock.systemUTC()
+				Clock.systemUTC(),
+				new CategoryRuleRegistry()
 		);
 		AppUser customer = new AppUser(
 				"Test Customer",
@@ -80,7 +83,8 @@ class InvoiceFileServiceTest {
 				mock(InvoiceRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
-				Clock.systemUTC()
+				Clock.systemUTC(),
+				new CategoryRuleRegistry()
 		);
 		assertThrows(SecurityException.class, () -> invoiceService.resolveSafePath("../secret.txt"));
 	}
