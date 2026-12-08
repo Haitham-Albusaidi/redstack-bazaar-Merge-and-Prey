@@ -26,13 +26,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Creates demo data on startup so every feature can be shown: one user per role, three vendors,
  * five products per category, some orders with invoices and some scans.
  * Each part is only created when it is missing, so restarting never adds duplicates
- * and records edited after seeding are kept.
+ * and records edited after seeding are kept. Demo products are matched by shop and name,
+ * and the demo orders are created whenever the orders table is empty.
  */
 @Service
 public class DemoDataSeeder {
@@ -102,7 +105,7 @@ public class DemoDataSeeder {
 		VendorProfile techShop = ensureVendor("Gadget Souq Owner", VENDOR2_EMAIL, "Gadget Souq", VendorStatus.APPROVED);
 		ensureVendor("Nizwa Crafts Owner", VENDOR3_EMAIL, "Nizwa Crafts", VendorStatus.PENDING);
 
-		List<Product> products = seedProducts(clothesShop, techShop);
+		List<Product> products = ensureProducts(clothesShop, techShop);
 		seedOrders(customer, products);
 		seedScans();
 
@@ -146,12 +149,38 @@ public class DemoDataSeeder {
 		});
 	}
 
-	// Creates 5 products per category when the product table is empty
-	private List<Product> seedProducts(VendorProfile clothesShop, VendorProfile techShop) {
-		if (productRepository.count() > 0) {
-			log.info("Products already exist, skipping demo products");
-			return List.of();
+	// Returns the 20 demo products, reusing the ones that already exist (same shop and name) and creating the missing ones
+	private List<Product> ensureProducts(VendorProfile clothesShop, VendorProfile techShop) {
+		Map<String, Product> existing = new HashMap<>();
+		for (Product product : productRepository.findAll()) {
+			if (product.getVendor() != null) {
+				existing.put(productKey(product.getVendor(), product.getName()), product);
+			}
 		}
+
+		List<Product> fixtures = demoProducts(clothesShop, techShop);
+		List<Product> missing = new ArrayList<>();
+		for (Product fixture : fixtures) {
+			if (!existing.containsKey(productKey(fixture.getVendor(), fixture.getName()))) {
+				missing.add(fixture);
+			}
+		}
+		if (!missing.isEmpty()) {
+			for (Product saved : productRepository.saveAll(missing)) {
+				existing.put(productKey(saved.getVendor(), saved.getName()), saved);
+			}
+			log.info("Created {} demo products", missing.size());
+		}
+
+		List<Product> products = new ArrayList<>();
+		for (Product fixture : fixtures) {
+			products.add(existing.get(productKey(fixture.getVendor(), fixture.getName())));
+		}
+		return products;
+	}
+
+	// Builds the demo product fixtures, 5 per category
+	private List<Product> demoProducts(VendorProfile clothesShop, VendorProfile techShop) {
 		List<Product> products = new ArrayList<>();
 
 		products.add(clothes("Cotton dishdasha", "8.500", 25, "L", clothesShop));
@@ -177,40 +206,48 @@ public class DemoDataSeeder {
 		products.add(toys("Wooden puzzle", "3.900", 1, 3, techShop));
 		products.add(toys("Plush camel", "4.800", 22, 0, techShop));
 		products.add(toys("Science kit", "12.500", 14, 10, techShop));
-
-		List<Product> saved = productRepository.saveAll(products);
-		log.info("Created {} demo products", saved.size());
-		return saved;
+		return products;
 	}
 
-	// Creates two demo orders with invoices when there are no orders yet
+	// Builds the lookup key of a product: its shop id plus its name
+	private static String productKey(VendorProfile vendor, String name) {
+		return vendor.getId() + "|" + name;
+	}
+
+	// Creates the two demo orders with invoices when the orders table is empty, using the demo products by name
 	private void seedOrders(AppUser customer, List<Product> products) {
 		if (customerOrderRepository.count() > 0) {
 			log.info("Orders already exist, skipping demo orders");
 			return;
 		}
-		if (products.isEmpty()) {
-			log.info("No new demo products to order, skipping demo orders");
-			return;
+		Map<String, Product> byName = new HashMap<>();
+		for (Product product : products) {
+			byName.put(product.getName(), product);
 		}
-		createOrder(customer, List.of(products.get(0), products.get(5)), List.of(2, 1));
-		createOrder(customer, List.of(products.get(10), products.get(15), products.get(6)), List.of(1, 3, 2));
+		createOrder(customer, byName, new String[]{"Cotton dishdasha", "Wireless earbuds"}, new int[]{2, 1});
+		createOrder(customer, byName, new String[]{"Oak coffee table", "Building blocks", "Smartphone charger"}, new int[]{1, 3, 2});
 	}
 
-	// Saves one order with its items, lowers the stock and creates the invoice
-	private void createOrder(AppUser customer, List<Product> products, List<Integer> quantities) {
+	// Saves one order with its items, lowers the stock and creates the invoice; skips it when the stock is too low
+	private CustomerOrder createOrder(AppUser customer, Map<String, Product> byName, String[] names, int[] quantities) {
+		for (int i = 0; i < names.length; i++) {
+			if (byName.get(names[i]).getStock() < quantities[i]) {
+				log.warn("Not enough stock for demo product {}, skipping this demo order", names[i]);
+				return null;
+			}
+		}
 		CustomerOrder order = new CustomerOrder(customer);
 		List<InvoiceLineItem> lines = new ArrayList<>();
-		for (int i = 0; i < products.size(); i++) {
-			Product product = products.get(i);
-			int quantity = quantities.get(i);
-			order.addItem(new OrderItem(quantity, product.getPrice(), product));
-			product.setStock(product.getStock() - quantity);
-			lines.add(new InvoiceLineItem(product.getName(), product.getCategory().name(), quantity, product.getPrice()));
+		for (int i = 0; i < names.length; i++) {
+			Product product = byName.get(names[i]);
+			order.addItem(new OrderItem(quantities[i], product.getPrice(), product));
+			product.setStock(product.getStock() - quantities[i]);
+			lines.add(new InvoiceLineItem(product.getName(), product.getCategory().name(), quantities[i], product.getPrice()));
 		}
 		CustomerOrder saved = customerOrderRepository.saveAndFlush(order);
 		invoiceService.generateInvoiceForOrder(saved, lines);
 		log.info("Created demo order {} with {} items", saved.getId(), lines.size());
+		return saved;
 	}
 
 	// Creates a few scan records, decoded with the real barcode decoder, when there are none yet

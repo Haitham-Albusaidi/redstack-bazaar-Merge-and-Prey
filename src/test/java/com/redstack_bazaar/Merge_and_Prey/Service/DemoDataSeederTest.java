@@ -50,6 +50,8 @@ class DemoDataSeederTest {
 
 	private final Map<String, AppUser> usersByEmail = new HashMap<>();
 	private final Map<UUID, VendorProfile> shopsByUser = new HashMap<>();
+	private final List<Product> productTable = new ArrayList<>();
+	private final List<CustomerOrder> orderTable = new ArrayList<>();
 
 	// Mocks the repositories with small in-memory maps so the seeder can look up what it saved
 	@BeforeEach
@@ -71,11 +73,22 @@ class DemoDataSeederTest {
 		when(vendorProfileRepository.findByUser_Id(any())).thenAnswer(inv -> Optional.ofNullable(shopsByUser.get(inv.<UUID>getArgument(0))));
 		when(vendorProfileRepository.save(any(VendorProfile.class))).thenAnswer(inv -> {
 			VendorProfile profile = inv.getArgument(0);
+			profile.setId(UUID.randomUUID());
 			shopsByUser.put(profile.getUser().getId(), profile);
 			return profile;
 		});
-		when(productRepository.saveAll(anyList())).thenAnswer(inv -> new ArrayList<>(inv.<List<Product>>getArgument(0)));
-		when(customerOrderRepository.saveAndFlush(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+		when(productRepository.findAll()).thenAnswer(inv -> new ArrayList<>(productTable));
+		when(productRepository.saveAll(anyList())).thenAnswer(inv -> {
+			List<Product> saved = new ArrayList<>(inv.<List<Product>>getArgument(0));
+			productTable.addAll(saved);
+			return saved;
+		});
+		when(customerOrderRepository.count()).thenAnswer(inv -> (long) orderTable.size());
+		when(customerOrderRepository.saveAndFlush(any(CustomerOrder.class))).thenAnswer(inv -> {
+			CustomerOrder order = inv.getArgument(0);
+			orderTable.add(order);
+			return order;
+		});
 	}
 
 	private DemoDataSeeder seeder(String adminEmail, String adminPassword, String demoPassword) {
@@ -115,12 +128,11 @@ class DemoDataSeederTest {
 	}
 
 	@Test
-	void secondRunAddsNothing() {
+	void secondRunAddsNothingAndKeepsStock() {
 		DemoDataSeeder seeder = seeder("admin@redstack.om", "admin-secret", "demo-secret");
 		seeder.seed();
+		Map<String, Integer> stockAfterFirstRun = stockByName();
 
-		when(productRepository.count()).thenReturn(20L);
-		when(customerOrderRepository.count()).thenReturn(2L);
 		when(scanRecordRepository.count()).thenReturn(4L);
 		seeder.seed();
 
@@ -129,6 +141,48 @@ class DemoDataSeederTest {
 		verify(productRepository, times(1)).saveAll(anyList());
 		verify(customerOrderRepository, times(2)).saveAndFlush(any(CustomerOrder.class));
 		verify(scanRecordRepository, times(4)).save(any(ScanRecord.class));
+		assertEquals(20, productTable.size());
+		assertEquals(stockAfterFirstRun, stockByName());
+	}
+
+	@Test
+	void ordersAreSeededWhenProductsAlreadyExist() {
+		DemoDataSeeder seeder = seeder("admin@redstack.om", "admin-secret", "demo-secret");
+		orderTable.add(mock(CustomerOrder.class));
+		seeder.seed();
+		assertEquals(20, productTable.size());
+		assertEquals(25, stockByName().get("Cotton dishdasha"));
+
+		orderTable.clear();
+		seeder.seed();
+
+		verify(productRepository, times(1)).saveAll(anyList());
+		assertEquals(20, productTable.size());
+		assertEquals(2, orderTable.size());
+		assertEquals(23, stockByName().get("Cotton dishdasha"));
+		assertEquals(32, stockByName().get("Building blocks"));
+		assertEquals(productTable.get(0), orderTable.get(0).getItems().get(0).getProduct());
+
+		seeder.seed();
+
+		assertEquals(2, orderTable.size());
+		assertEquals(23, stockByName().get("Cotton dishdasha"));
+	}
+
+	@Test
+	void onlyMissingDemoProductsAreCreated() {
+		DemoDataSeeder seeder = seeder("admin@redstack.om", "admin-secret", "demo-secret");
+		seeder.seed();
+		productTable.removeIf(p -> p.getName().equals("Smart watch"));
+
+		seeder.seed();
+
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<Product>> saved = ArgumentCaptor.forClass(List.class);
+		verify(productRepository, times(2)).saveAll(saved.capture());
+		assertEquals(1, saved.getAllValues().get(1).size());
+		assertEquals("Smart watch", saved.getAllValues().get(1).get(0).getName());
+		assertEquals(20, productTable.size());
 	}
 
 	@Test
@@ -141,5 +195,10 @@ class DemoDataSeederTest {
 
 		verify(appUserRepository, never()).save(any());
 		verify(productRepository, never()).saveAll(anyList());
+	}
+
+	// Maps each stored product name to its current stock
+	private Map<String, Integer> stockByName() {
+		return productTable.stream().collect(Collectors.toMap(Product::getName, Product::getStock));
 	}
 }
