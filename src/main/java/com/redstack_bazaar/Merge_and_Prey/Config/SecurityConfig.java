@@ -48,6 +48,7 @@ public class SecurityConfig {
 						).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/scanner/decode").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/signup").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
 						.anyRequest().authenticated()
 				);
 		return http.build();
