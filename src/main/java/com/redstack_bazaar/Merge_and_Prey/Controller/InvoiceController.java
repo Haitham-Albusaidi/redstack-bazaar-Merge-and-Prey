@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -41,6 +42,7 @@ public class InvoiceController {
 
 	// Downloads an invoice text file after verifying customer ownership or admin role
 	@GetMapping("/{id}/download")
+	@PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
 	public ResponseEntity<Resource> downloadInvoice(@PathVariable UUID id, Authentication authentication) {
 		boolean isAdmin = hasAdminRole(authentication);
 		UUID requesterId = extractCustomerId(authentication);
