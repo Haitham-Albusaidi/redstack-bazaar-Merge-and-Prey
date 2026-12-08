@@ -140,12 +140,12 @@ public class CatalogService {
             return; // Admin may manage any product.
         }
 
-        boolean isOwner = actor.getRole() == Role.VENDOR
-                && product.getVendor().getUser().getId().equals(actor.getId());
-
-        if (!isOwner) {
+        if (actor.getRole() != Role.VENDOR || !product.getVendor().getUser().getId().equals(actor.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
+
+        // Vendors may update or delete products only while their profile is approved.
+        requireApproved(product.getVendor());
     }
 
     private void requireApproved(VendorProfile vendor) {
