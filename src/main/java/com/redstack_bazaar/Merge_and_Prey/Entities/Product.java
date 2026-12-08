@@ -82,6 +82,15 @@ public class Product {
     protected Product() {
     }
 
+    // Public constructor for the catalog service.
+    public Product(String name, BigDecimal price, int stock, Category category, VendorProfile vendor) {
+        this.name = name;
+        this.price = price;
+        this.stock = stock;
+        this.category = category;
+        this.vendor = vendor;
+    }
+
     public UUID getId() {
         return id;
     }
