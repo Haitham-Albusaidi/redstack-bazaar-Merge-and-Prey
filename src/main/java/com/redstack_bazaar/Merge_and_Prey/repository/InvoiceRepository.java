@@ -14,5 +14,6 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
 	// Finds an invoice by its unique invoice number
 	Optional<Invoice> findByInvoiceNumber(String invoiceNumber);
 
-	// TODO(#6): Add Optional<Invoice> findByOrderId(UUID orderId); once CustomerOrder is linked.
+	// Finds an invoice by its linked order ID
+	Optional<Invoice> findByOrderId(UUID orderId);
 }

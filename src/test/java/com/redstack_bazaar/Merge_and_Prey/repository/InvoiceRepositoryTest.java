@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -26,12 +27,14 @@ class InvoiceRepositoryTest {
 	@Test
 	void saveAndReloadPreservesThreeDecimalOmrAmounts() {
 		Invoice invoice = new Invoice(
+				UUID.randomUUID(),
+				UUID.randomUUID(),
 				"INV-2026-0003",
 				new BigDecimal("1.234"),
 				new BigDecimal("0.505"),
 				new BigDecimal("0.087"),
 				new BigDecimal("1.826"),
-				"/invoices/INV-2026-0003.pdf",
+				"invoices/INV-2026-0003.txt",
 				Instant.parse("2026-12-08T08:00:00Z")
 		);
 
