@@ -28,16 +28,16 @@ public class Invoice {
 	@Column(name = "invoice_number", nullable = false, unique = true, length = 64)
 	private String invoiceNumber;
 
-	@Column(name = "subtotal", nullable = false, precision = 12, scale = 2)
+	@Column(name = "subtotal", nullable = false, precision = 19, scale = 3)
 	private BigDecimal subtotal;
 
-	@Column(name = "fees", nullable = false, precision = 12, scale = 2)
+	@Column(name = "fees", nullable = false, precision = 19, scale = 3)
 	private BigDecimal fees;
 
-	@Column(name = "vat", nullable = false, precision = 12, scale = 2)
+	@Column(name = "vat", nullable = false, precision = 19, scale = 3)
 	private BigDecimal vat;
 
-	@Column(name = "total", nullable = false, precision = 12, scale = 2)
+	@Column(name = "total", nullable = false, precision = 19, scale = 3)
 	private BigDecimal total;
 
 	@Column(name = "file_path", length = 500)

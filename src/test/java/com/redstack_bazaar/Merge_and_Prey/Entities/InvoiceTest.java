@@ -17,10 +17,10 @@ class InvoiceTest {
 		Instant issuedAt = Instant.parse("2026-12-07T15:00:00Z");
 		Invoice invoice = new Invoice(
 				"INV-2026-0001",
-				new BigDecimal("100.00"),
-				new BigDecimal("5.00"),
-				new BigDecimal("5.25"),
-				new BigDecimal("110.25"),
+				new BigDecimal("100.125"),
+				new BigDecimal("5.005"),
+				new BigDecimal("5.257"),
+				new BigDecimal("110.387"),
 				"/invoices/INV-2026-0001.pdf",
 				issuedAt
 		);
@@ -30,10 +30,10 @@ class InvoiceTest {
 
 		assertEquals(id, invoice.getId());
 		assertEquals("INV-2026-0001", invoice.getInvoiceNumber());
-		assertEquals(new BigDecimal("100.00"), invoice.getSubtotal());
-		assertEquals(new BigDecimal("5.00"), invoice.getFees());
-		assertEquals(new BigDecimal("5.25"), invoice.getVat());
-		assertEquals(new BigDecimal("110.25"), invoice.getTotal());
+		assertEquals(new BigDecimal("100.125"), invoice.getSubtotal());
+		assertEquals(new BigDecimal("5.005"), invoice.getFees());
+		assertEquals(new BigDecimal("5.257"), invoice.getVat());
+		assertEquals(new BigDecimal("110.387"), invoice.getTotal());
 		assertEquals("/invoices/INV-2026-0001.pdf", invoice.getFilePath());
 		assertEquals(issuedAt, invoice.getIssuedAt());
 	}
