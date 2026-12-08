@@ -1,9 +1,10 @@
 package com.redstack_bazaar.Merge_and_Prey.DTO;
 
+import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -20,16 +21,19 @@ public record InvoiceResponse(
 		BigDecimal vat,
 		BigDecimal total,
 		String filePath,
-		Instant issuedAt
+		LocalDateTime issuedAt
 ) {
 
 	// Maps an Invoice entity into an InvoiceResponse DTO
 	public static InvoiceResponse from(Invoice invoice) {
 		Objects.requireNonNull(invoice, "invoice must not be null");
+		CustomerOrder order = invoice.getOrder();
+		UUID orderId = order != null ? order.getId() : null;
+		UUID customerId = order != null && order.getCustomer() != null ? order.getCustomer().getId() : null;
 		return new InvoiceResponse(
 				invoice.getId(),
-				invoice.getOrderId(),
-				invoice.getCustomerId(),
+				orderId,
+				customerId,
 				invoice.getInvoiceNumber(),
 				invoice.getSubtotal(),
 				invoice.getFees(),
