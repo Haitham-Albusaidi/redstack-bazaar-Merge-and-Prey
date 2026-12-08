@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +60,7 @@ public class OrderService {
 		}
 		AppUser customer = customerResult.get();
 		Map<UUID, Integer> requestedQuantities = combineDuplicateProducts(request.items());
-		List<PreparedOrderItem> preparedItems = loadProductsAndCheckStock(requestedQuantities);
+		List<PreparedOrderItem> preparedItems = lockProductsAndCheckStock(requestedQuantities);
 
 		CustomerOrder order = new CustomerOrder(customer);
 		List<InvoiceLineItem> invoiceLines = new ArrayList<>();
@@ -147,12 +148,15 @@ public class OrderService {
 		return quantitiesByProduct;
 	}
 
-	private List<PreparedOrderItem> loadProductsAndCheckStock(Map<UUID, Integer> requestedQuantities) {
-		List<PreparedOrderItem> preparedItems = new ArrayList<>();
-		for (Map.Entry<UUID, Integer> entry : requestedQuantities.entrySet()) {
-			UUID productId = entry.getKey();
-			int quantity = entry.getValue();
-			Optional<Product> productResult = productRepository.findById(productId);
+	private List<PreparedOrderItem> lockProductsAndCheckStock(Map<UUID, Integer> requestedQuantities) {
+		List<UUID> productIds = new ArrayList<>(requestedQuantities.keySet());
+		// Lock rows in the same order across checkouts to reduce deadlock risk.
+		Collections.sort(productIds);
+
+		Map<UUID, Product> lockedProducts = new LinkedHashMap<>();
+		for (UUID productId : productIds) {
+			int quantity = requestedQuantities.get(productId);
+			Optional<Product> productResult = productRepository.findByIdForUpdate(productId);
 			if (productResult.isEmpty()) {
 				throw new ProductNotFoundException(productId);
 			}
@@ -161,7 +165,13 @@ public class OrderService {
 			if (product.getStock() < quantity) {
 				throw new InsufficientStockException(productId, quantity, product.getStock());
 			}
-			preparedItems.add(new PreparedOrderItem(product, quantity));
+			lockedProducts.put(productId, product);
+		}
+
+		List<PreparedOrderItem> preparedItems = new ArrayList<>();
+		for (Map.Entry<UUID, Integer> entry : requestedQuantities.entrySet()) {
+			Product product = lockedProducts.get(entry.getKey());
+			preparedItems.add(new PreparedOrderItem(product, entry.getValue()));
 		}
 		return preparedItems;
 	}
