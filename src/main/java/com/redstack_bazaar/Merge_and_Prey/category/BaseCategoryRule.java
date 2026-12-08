@@ -9,7 +9,7 @@ public abstract class BaseCategoryRule implements CategoryRule {
     public void validate(Product product) {
         BigDecimal price = product.getPrice();
         if (price == null || price.signum() <= 0) {
-            throw new IllegalArgumentException("price must be greater than zero");
+            throw new CategoryValidationException("price", "price must be greater than zero");
         }
 
         validateCategoryFields(product);

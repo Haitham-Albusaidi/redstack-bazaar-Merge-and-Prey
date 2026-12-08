@@ -9,7 +9,7 @@ public class FurnitureCategoryRule extends BaseCategoryRule{
     protected void validateCategoryFields(Product product) {
         String mat = product.getMaterial();
         if(mat == null ||mat.isBlank()){
-            throw new IllegalArgumentException("Material is required");
+            throw new CategoryValidationException("material", "material is required for furniture");
         }
     }
 

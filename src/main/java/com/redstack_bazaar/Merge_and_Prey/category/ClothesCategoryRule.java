@@ -12,12 +12,12 @@ public class ClothesCategoryRule extends BaseCategoryRule{
     protected void validateCategoryFields(Product product) {
         String siize = product.getSize();
         if(siize == null || siize.isBlank()){
-            throw new IllegalArgumentException("size is required for clothes.");
+            throw new CategoryValidationException("size", "size is required for clothes");
         }
         Set<String> allowedSizes = Set.of("XS", "S", "M", "L", "XL", "XXL");
 
         if (!allowedSizes.contains(siize)) {
-            throw new IllegalArgumentException("size must be XS, S, M, L, XL, or XXL");
+            throw new CategoryValidationException("size", "size must be XS, S, M, L, XL, or XXL");
         }
     }
 

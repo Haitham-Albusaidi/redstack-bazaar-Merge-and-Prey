@@ -1,12 +1,15 @@
 package com.redstack_bazaar.Merge_and_Prey.exception;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.ApiErrorResponse;
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryValidationException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
@@ -18,6 +21,15 @@ import java.util.Objects;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(CategoryValidationException.class)
+    public ResponseEntity<ApiErrorResponse> handleCategoryValidation(
+            CategoryValidationException exception, HttpServletRequest request) {
+        ApiErrorResponse response = new ApiErrorResponse(
+                HttpStatus.BAD_REQUEST.value(), "Request validation failed", request.getRequestURI(),
+                Map.of(exception.getField(), exception.getMessage()));
+        return ResponseEntity.badRequest().body(response);
+    }
 
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,

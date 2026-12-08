@@ -9,7 +9,8 @@ public class ElectronicsCategoryRule extends BaseCategoryRule{
     protected void validateCategoryFields(Product product) {
         Integer warr = product.getWarrantyMonths();
         if(warr==null||warr<1){
-            throw new IllegalArgumentException("warrantyMonths is required and must be at least 1");
+            throw new CategoryValidationException(
+                    "warrantyMonths", "warrantyMonths is required and must be at least 1");
         }
     }
 
