@@ -25,11 +25,6 @@ public class Invoice {
 	@Column(name = "id", updatable = false, nullable = false)
 	private UUID id;
 
-	@Column(name = "order_id", nullable = false, unique = true)
-	private UUID orderId;
-
-	@Column(name = "customer_id", nullable = false)
-	private UUID customerId;
 
 	@Column(name = "invoice_number", nullable = false, unique = true, length = 64)
 	private String invoiceNumber;
@@ -84,8 +79,6 @@ public class Invoice {
 			BigDecimal total,
 			String filePath,
 			Instant issuedAt) {
-		this.orderId = orderId;
-		this.customerId = customerId;
 		this.invoiceNumber = invoiceNumber;
 		this.subtotal = subtotal;
 		this.fees = fees;
@@ -112,26 +105,7 @@ public class Invoice {
 	public void setId(UUID id) {
 		this.id = id;
 	}
-
-	// Returns the linked order UUID
-	public UUID getOrderId() {
-		return orderId;
-	}
-
-	// Sets the linked order UUID
-	public void setOrderId(UUID orderId) {
-		this.orderId = orderId;
-	}
-
-	// Returns the owning customer UUID
-	public UUID getCustomerId() {
-		return customerId;
-	}
-
-	// Sets the owning customer UUID
-	public void setCustomerId(UUID customerId) {
-		this.customerId = customerId;
-	}
+	
 
 	// Returns the unique invoice number
 	public String getInvoiceNumber() {
