@@ -75,10 +75,10 @@ class InvoiceControllerTest {
 
 		List<InvoiceLineItem> lines = List.of(
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345")),
-				new InvoiceLineItem("Glass Vase", "FRAGILE", 1, new BigDecimal("7.115"))
+				new InvoiceLineItem("Cotton Shirt", "CLOTHES", 1, new BigDecimal("7.115"))
 		);
 
-		invoice = InvoiceService.builder()
+		invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
 				.invoiceNumber("INV-2026-000123")
 				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
@@ -100,7 +100,7 @@ class InvoiceControllerTest {
 				.andExpect(status().isOk())
 				.andExpect(content().contentType("text/plain;charset=UTF-8"))
 				.andExpect(header().string("Content-Disposition", containsString("INV-2026-000123.txt")))
-				.andExpect(content().string(containsString("Total: 34.138 OMR")));
+				.andExpect(content().string(containsString("Total: 33.914 OMR")));
 	}
 
 	// Verifies an admin can download any customer's invoice
@@ -151,7 +151,7 @@ class InvoiceControllerTest {
 				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
 		);
-		Invoice mixedInvoice = InvoiceService.builder()
+		Invoice mixedInvoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
 				.invoiceNumber("INV-2026-000124")
 				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))

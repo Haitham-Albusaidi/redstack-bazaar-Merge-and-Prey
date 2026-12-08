@@ -24,7 +24,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class InvoiceFileServiceTest {
 
@@ -53,7 +55,7 @@ class InvoiceFileServiceTest {
 		List<InvoiceLineItem> lines = List.of(
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
 		);
-		Invoice invoice = InvoiceService.builder()
+		Invoice invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
 				.invoiceNumber("INV-2026-000123")
 				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
@@ -112,7 +114,7 @@ class InvoiceFileServiceTest {
 				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
 		);
-		Invoice invoice = InvoiceService.builder()
+		Invoice invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
 				.invoiceNumber("INV-2026-000124")
 				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
@@ -126,5 +128,42 @@ class InvoiceFileServiceTest {
 		assertTrue(content.contains("Fees: " + invoice.getFees().toPlainString() + " OMR"));
 		assertTrue(content.contains("VAT (5%): " + invoice.getVat().toPlainString() + " OMR"));
 		assertTrue(content.contains("Total: " + invoice.getTotal().toPlainString() + " OMR"));
+	}
+
+	// Verifies generateInvoiceForOrder uses CategoryRuleRegistry for mixed furniture/electronics orders
+	@Test
+	void generateInvoiceForOrderUsesCategoryRuleRegistryForMixedFurnitureAndElectronics() throws IOException {
+		InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
+		when(invoiceRepository.findByOrderId(any())).thenReturn(java.util.Optional.empty());
+		when(invoiceRepository.nextInvoiceSequenceValue()).thenReturn(124L);
+		when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+
+		InvoiceService invoiceService = new InvoiceService(
+				invoiceRepository,
+				mock(ApplicationEventPublisher.class),
+				tempDir,
+				Clock.systemUTC(),
+				new CategoryRuleRegistry()
+		);
+		CustomerOrder order = mock(CustomerOrder.class);
+		when(order.getId()).thenReturn(java.util.UUID.randomUUID());
+
+		List<InvoiceLineItem> lines = List.of(
+				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
+				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
+		);
+
+		Invoice saved = invoiceService.generateInvoiceForOrder(order, lines);
+		Path written = invoiceService.writeInvoiceFile(saved, lines);
+		String content = Files.readString(written);
+
+		assertEquals(new BigDecimal("114.690"), saved.getSubtotal());
+		assertEquals(new BigDecimal("5.494"), saved.getFees());
+		assertEquals(new BigDecimal("6.009"), saved.getVat());
+		assertEquals(new BigDecimal("126.193"), saved.getTotal());
+		assertTrue(content.contains("Subtotal: 114.690 OMR"));
+		assertTrue(content.contains("Fees: 5.494 OMR"));
+		assertTrue(content.contains("VAT (5%): 6.009 OMR"));
+		assertTrue(content.contains("Total: 126.193 OMR"));
 	}
 }

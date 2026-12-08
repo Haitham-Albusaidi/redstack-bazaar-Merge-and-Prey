@@ -31,7 +31,6 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,15 +54,8 @@ public class InvoiceService {
 	public static final int OMR_SCALE = 3;
 	public static final RoundingMode OMR_ROUNDING = RoundingMode.HALF_UP;
 	public static final BigDecimal VAT_RATE = new BigDecimal("0.05");
-	public static final BigDecimal FURNITURE_LINE_FEE = new BigDecimal("5.000");
 
 	private static final String INVOICES_PREFIX = "invoices/";
-	private static final Map<String, BigDecimal> DEFAULT_CATEGORY_FEE_RATES = Map.of(
-			"ELECTRONICS", new BigDecimal("0.020"),
-			"FRAGILE", new BigDecimal("0.030"),
-			"GROCERY", new BigDecimal("0.010"),
-			"STANDARD", new BigDecimal("0.000")
-	);
 
 	private final InvoiceRepository invoiceRepository;
 	private final ApplicationEventPublisher eventPublisher;
@@ -105,17 +97,11 @@ public class InvoiceService {
 		}
 
 		String invoiceNumber = nextInvoiceNumber();
-		Invoice invoice = builder()
+		Invoice invoice = builder(categoryRuleRegistry)
 				.order(order)
 				.invoiceNumber(invoiceNumber)
 				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
 				.addLines(lines)
-				.feeCalculator(line -> {
-					Category category = Category.valueOf(
-							line.category().trim().toUpperCase(Locale.ROOT)
-					);
-					return categoryRuleRegistry.getRule(category).extraFee(line.lineTotal());
-				})
 				.build();
 
 		Invoice saved = invoiceRepository.saveAndFlush(invoice);
@@ -227,19 +213,23 @@ public class InvoiceService {
 		return amount.setScale(OMR_SCALE, OMR_ROUNDING);
 	}
 
-	// Creates a new chained invoice builder
+	// Creates a new chained invoice builder backed by a default CategoryRuleRegistry
 	public static Builder builder() {
-		return new Builder();
+		return builder(new CategoryRuleRegistry());
 	}
 
-	// Calculates the category fee per line: FURNITURE adds 5.000 OMR per line; percentage categories multiply lineTotal
-	private static BigDecimal defaultCategoryFee(InvoiceLineItem lineItem) {
-		String key = lineItem.category().trim().toUpperCase(Locale.ROOT);
-		if ("FURNITURE".equals(key)) {
-			return FURNITURE_LINE_FEE;
-		}
-		BigDecimal rate = DEFAULT_CATEGORY_FEE_RATES.getOrDefault(key, BigDecimal.ZERO);
-		return lineItem.lineTotal().multiply(rate);
+	// Creates a new chained invoice builder backed by the given CategoryRuleRegistry
+	public static Builder builder(CategoryRuleRegistry categoryRuleRegistry) {
+		return new Builder().feeCalculator(feeCalculator(categoryRuleRegistry));
+	}
+
+	// Builds a CategoryFeeCalculator backed by CategoryRuleRegistry
+	public static CategoryFeeCalculator feeCalculator(CategoryRuleRegistry categoryRuleRegistry) {
+		Objects.requireNonNull(categoryRuleRegistry, "categoryRuleRegistry must not be null");
+		return line -> {
+			Category category = Category.valueOf(line.category().trim().toUpperCase(Locale.ROOT));
+			return categoryRuleRegistry.getRule(category).extraFee(line.lineTotal());
+		};
 	}
 
 	// Queries the Oracle sequence for the next invoice sequence value
@@ -279,7 +269,7 @@ public class InvoiceService {
 		private String invoiceNumber;
 		private String filePath;
 		private LocalDateTime issuedAt;
-		private CategoryFeeCalculator feeCalculator = InvoiceService::defaultCategoryFee;
+		private CategoryFeeCalculator feeCalculator = InvoiceService.feeCalculator(new CategoryRuleRegistry());
 		private final List<InvoiceLineItem> lines = new ArrayList<>();
 
 		// Sets the linked CustomerOrder
