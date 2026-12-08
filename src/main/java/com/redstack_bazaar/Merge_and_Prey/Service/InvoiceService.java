@@ -3,6 +3,8 @@ package com.redstack_bazaar.Merge_and_Prey.Service;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +55,7 @@ public class InvoiceService {
 	public static final int OMR_SCALE = 3;
 	public static final RoundingMode OMR_ROUNDING = RoundingMode.HALF_UP;
 	public static final BigDecimal VAT_RATE = new BigDecimal("0.05");
+	public static final BigDecimal FURNITURE_LINE_FEE = new BigDecimal("5.000");
 
 	private static final String INVOICES_PREFIX = "invoices/";
 	private static final Map<String, BigDecimal> DEFAULT_CATEGORY_FEE_RATES = Map.of(
@@ -66,14 +69,16 @@ public class InvoiceService {
 	private final ApplicationEventPublisher eventPublisher;
 	private final Path invoicesRoot;
 	private final Clock clock;
+	private final CategoryRuleRegistry categoryRuleRegistry;
 
 	// Injects repository, event publisher, and invoices directory for Spring
 	@Autowired
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
 			ApplicationEventPublisher eventPublisher,
+			CategoryRuleRegistry categoryRuleRegistry,
 			@Value("${app.invoices.dir:invoices}") String invoicesDir) {
-		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC());
+		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC(), categoryRuleRegistry);
 	}
 
 	// Creates the service with injectable root path and clock for unit tests
@@ -81,11 +86,13 @@ public class InvoiceService {
 			InvoiceRepository invoiceRepository,
 			ApplicationEventPublisher eventPublisher,
 			Path invoicesRoot,
-			Clock clock) {
+			Clock clock,
+			CategoryRuleRegistry categoryRuleRegistry) {
 		this.invoiceRepository = invoiceRepository;
 		this.eventPublisher = eventPublisher;
 		this.invoicesRoot = invoicesRoot.toAbsolutePath().normalize();
 		this.clock = clock;
+		this.categoryRuleRegistry = categoryRuleRegistry;
 	}
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output
@@ -103,6 +110,12 @@ public class InvoiceService {
 				.invoiceNumber(invoiceNumber)
 				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
 				.addLines(lines)
+				.feeCalculator(line -> {
+					Category category = Category.valueOf(
+							line.category().trim().toUpperCase(Locale.ROOT)
+					);
+					return categoryRuleRegistry.getRule(category).extraFee(line.lineTotal());
+				})
 				.build();
 
 		Invoice saved = invoiceRepository.saveAndFlush(invoice);
@@ -219,9 +232,12 @@ public class InvoiceService {
 		return new Builder();
 	}
 
-	// Calculates the default category fee for a line item until Issue #14 is merged
+	// Calculates the category fee per line: FURNITURE adds 5.000 OMR per line; percentage categories multiply lineTotal
 	private static BigDecimal defaultCategoryFee(InvoiceLineItem lineItem) {
 		String key = lineItem.category().trim().toUpperCase(Locale.ROOT);
+		if ("FURNITURE".equals(key)) {
+			return FURNITURE_LINE_FEE;
+		}
 		BigDecimal rate = DEFAULT_CATEGORY_FEE_RATES.getOrDefault(key, BigDecimal.ZERO);
 		return lineItem.lineTotal().multiply(rate);
 	}

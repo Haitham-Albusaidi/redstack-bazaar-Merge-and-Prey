@@ -1,5 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
+
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,7 +29,8 @@ class InvoiceNumberGeneratorTest {
 				repository,
 				mock(ApplicationEventPublisher.class),
 				Path.of("invoices"),
-				fixedClock
+				fixedClock,
+				new CategoryRuleRegistry()
 		);
 
 		assertEquals("INV-2026-000123", invoiceService.nextInvoiceNumber());

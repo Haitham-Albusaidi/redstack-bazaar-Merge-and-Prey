@@ -5,6 +5,7 @@ import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class InvoiceControllerTest {
@@ -58,7 +60,8 @@ class InvoiceControllerTest {
 				invoiceRepository,
 				mock(ApplicationEventPublisher.class),
 				tempDir,
-				fixedClock
+				fixedClock,
+				new CategoryRuleRegistry()
 		));
 		mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(invoiceService)).build();
 
@@ -116,7 +119,9 @@ class InvoiceControllerTest {
 		TestingAuthenticationToken otherAuth = new TestingAuthenticationToken(UUID.randomUUID().toString(), null, "ROLE_CUSTOMER");
 
 		mockMvc.perform(get("/api/invoices/{id}/download", invoiceId).principal(otherAuth))
-				.andExpect(status().isForbidden());
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.path").value("/api/invoices/" + invoiceId + "/download"));
 
 		verify(invoiceService, never()).resolveSafePath(invoice.getFilePath());
 	}
@@ -130,5 +135,38 @@ class InvoiceControllerTest {
 
 		mockMvc.perform(get("/api/invoices/{id}/download", missingId).principal(ownerAuth))
 				.andExpect(status().isNotFound());
+	}
+
+	// Verifies downloaded text for a mixed furniture/electronics order matches stored invoice totals
+	@Test
+	void downloadedMixedFurnitureAndElectronicsInvoiceMatchesStoredTotals() throws Exception {
+		UUID mixedInvoiceId = UUID.randomUUID();
+		AppUser owner = mock(AppUser.class);
+		when(owner.getId()).thenReturn(ownerId);
+		CustomerOrder order = mock(CustomerOrder.class);
+		when(order.getId()).thenReturn(UUID.randomUUID());
+		when(order.getCustomer()).thenReturn(owner);
+
+		List<InvoiceLineItem> mixedLines = List.of(
+				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
+				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
+		);
+		Invoice mixedInvoice = InvoiceService.builder()
+				.order(order)
+				.invoiceNumber("INV-2026-000124")
+				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
+				.addLines(mixedLines)
+				.build();
+		mixedInvoice.setId(mixedInvoiceId);
+		invoiceService.writeInvoiceFile(mixedInvoice, mixedLines);
+		when(invoiceRepository.findById(mixedInvoiceId)).thenReturn(Optional.of(mixedInvoice));
+
+		TestingAuthenticationToken ownerAuth = new TestingAuthenticationToken(ownerId.toString(), null, "ROLE_CUSTOMER");
+		mockMvc.perform(get("/api/invoices/{id}/download", mixedInvoiceId).principal(ownerAuth))
+				.andExpect(status().isOk())
+				.andExpect(content().string(containsString("Subtotal: " + mixedInvoice.getSubtotal().toPlainString() + " OMR")))
+				.andExpect(content().string(containsString("Fees: " + mixedInvoice.getFees().toPlainString() + " OMR")))
+				.andExpect(content().string(containsString("VAT (5%): " + mixedInvoice.getVat().toPlainString() + " OMR")))
+				.andExpect(content().string(containsString("Total: " + mixedInvoice.getTotal().toPlainString() + " OMR")));
 	}
 }

@@ -1,5 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Config;
 
+import com.redstack_bazaar.Merge_and_Prey.security.JsonAccessDeniedHandler;
+import com.redstack_bazaar.Merge_and_Prey.security.JsonAuthenticationEntryPoint;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -7,7 +9,7 @@ import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,9 +19,11 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * HTTP Basic security backed by users stored in Oracle.
+ * Roles are checked on each endpoint with @PreAuthorize.
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @OpenAPIDefinition(security = @SecurityRequirement(name = "basicAuth"))
 @SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic")
 public class SecurityConfig {
@@ -30,12 +34,16 @@ public class SecurityConfig {
 		return new BCryptPasswordEncoder();
 	}
 
-	// Public routes are listed here, every other route needs a login
+	// Public routes are listed here, every other route needs a login (401 JSON), missing roles give 403 JSON
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+		JsonAuthenticationEntryPoint entryPoint = new JsonAuthenticationEntryPoint();
 		http
 				.csrf(csrf -> csrf.disable())
-				.httpBasic(Customizer.withDefaults())
+				.httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
+				.exceptionHandling(errors -> errors
+						.authenticationEntryPoint(entryPoint)
+						.accessDeniedHandler(new JsonAccessDeniedHandler()))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(
@@ -48,6 +56,8 @@ public class SecurityConfig {
 						).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/scanner/decode").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/signup").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated()
 				);
 		return http.build();
