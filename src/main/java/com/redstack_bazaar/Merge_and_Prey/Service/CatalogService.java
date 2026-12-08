@@ -5,7 +5,7 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.ProductResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Product;
 import com.redstack_bazaar.Merge_and_Prey.Entities.VendorProfile;
-import com.redstack_bazaar.Merge_and_Prey.Service.CategoryRuleService;
+import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
 import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import com.redstack_bazaar.Merge_and_Prey.enums.VendorStatus;
 import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
@@ -27,13 +27,13 @@ public class CatalogService {
     private final ProductRepository products;
     private final VendorProfileRepository vendors;
     private final AppUserRepository users;
-    private final CategoryRuleService categoryRules;
+    private final CategoryRuleRegistry categoryRules;
 
     public CatalogService(
             ProductRepository products,
             VendorProfileRepository vendors,
             AppUserRepository users,
-            CategoryRuleService categoryRules) {
+            CategoryRuleRegistry categoryRules) {
         this.products = products;
         this.vendors = vendors;
         this.users = users;
@@ -75,7 +75,7 @@ public class CatalogService {
                 request.name(), request.price(), request.stock(), request.category(), seller);
         copyDetails(request, product);
 
-        categoryRules.validate(product);
+        categoryRules.getRule(product.getCategory()).validate(product);
 
         return toResponse(products.save(product));
     }
@@ -92,13 +92,12 @@ public class CatalogService {
         }
 
         product.setName(request.name());
-        product.setDescription(request.description());
         product.setPrice(request.price());
         product.setStock(request.stock());
         product.setCategory(request.category());
         copyDetails(request, product);
 
-        categoryRules.validate(product);
+        categoryRules.getRule(product.getCategory()).validate(product);
 
         return toResponse(products.save(product));
     }
@@ -156,6 +155,7 @@ public class CatalogService {
     }
 
     private void copyDetails(ProductRequest request, Product product) {
+        product.setDescription(request.description());
         product.setSize(request.size());
         product.setWarrantyMonths(request.warrantyMonths());
         product.setMaterial(request.material());

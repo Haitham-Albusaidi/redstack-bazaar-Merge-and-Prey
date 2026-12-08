@@ -19,9 +19,8 @@ public class CategoryRuleRegistry {
         CategoryRule rule = rules.get(category);
 
         if (rule == null) {
-            throw new IllegalArgumentException(
-                    "category must be CLOTHES, ELECTRONICS, FURNITURE, or TOYS"
-            );
+            throw new CategoryValidationException(
+                    "category", "category must be CLOTHES, ELECTRONICS, FURNITURE, or TOYS");
         }
 
         return rule;
