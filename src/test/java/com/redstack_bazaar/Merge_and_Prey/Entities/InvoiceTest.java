@@ -1,9 +1,11 @@
 package com.redstack_bazaar.Merge_and_Prey.Entities;
 
+import com.redstack_bazaar.Merge_and_Prey.enums.AuthProvider;
+import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,14 +16,24 @@ class InvoiceTest {
 
 	@Test
 	void constructorAndAccessorsPopulateAllFields() {
-		Instant issuedAt = Instant.parse("2026-12-07T15:00:00Z");
+		AppUser customer = new AppUser(
+				"Test Customer",
+				"customer@example.com",
+				"hash",
+				Role.CUSTOMER,
+				AuthProvider.LOCAL,
+				true
+		);
+		CustomerOrder order = new CustomerOrder(customer);
+		LocalDateTime issuedAt = LocalDateTime.of(2026, 12, 7, 15, 0);
 		Invoice invoice = new Invoice(
+				order,
 				"INV-2026-0001",
 				new BigDecimal("100.125"),
 				new BigDecimal("5.005"),
 				new BigDecimal("5.257"),
 				new BigDecimal("110.387"),
-				"/invoices/INV-2026-0001.pdf",
+				"invoices/INV-2026-0001.txt",
 				issuedAt
 		);
 
@@ -29,24 +41,26 @@ class InvoiceTest {
 		invoice.setId(id);
 
 		assertEquals(id, invoice.getId());
+		assertEquals(order, invoice.getOrder());
 		assertEquals("INV-2026-0001", invoice.getInvoiceNumber());
 		assertEquals(new BigDecimal("100.125"), invoice.getSubtotal());
 		assertEquals(new BigDecimal("5.005"), invoice.getFees());
 		assertEquals(new BigDecimal("5.257"), invoice.getVat());
 		assertEquals(new BigDecimal("110.387"), invoice.getTotal());
-		assertEquals("/invoices/INV-2026-0001.pdf", invoice.getFilePath());
+		assertEquals("invoices/INV-2026-0001.txt", invoice.getFilePath());
 		assertEquals(issuedAt, invoice.getIssuedAt());
 	}
 
 	@Test
 	void onPrePersistSetsIssuedAtWhenNull() {
 		Invoice invoice = new Invoice(
-				"INV-2026-0002",
-				new BigDecimal("50.00"),
-				new BigDecimal("2.00"),
-				new BigDecimal("2.60"),
-				new BigDecimal("54.60"),
 				null,
+				"INV-2026-0002",
+				new BigDecimal("50.000"),
+				new BigDecimal("2.000"),
+				new BigDecimal("2.600"),
+				new BigDecimal("54.600"),
+				"invoices/INV-2026-0002.txt",
 				null
 		);
 

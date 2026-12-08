@@ -1,6 +1,8 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
+import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
@@ -16,6 +18,7 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -61,16 +64,21 @@ class InvoiceControllerTest {
 
 		ownerId = UUID.randomUUID();
 		invoiceId = UUID.randomUUID();
+		AppUser owner = mock(AppUser.class);
+		when(owner.getId()).thenReturn(ownerId);
+		CustomerOrder order = mock(CustomerOrder.class);
+		when(order.getId()).thenReturn(UUID.randomUUID());
+		when(order.getCustomer()).thenReturn(owner);
+
 		List<InvoiceLineItem> lines = List.of(
 				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345")),
 				new InvoiceLineItem("Glass Vase", "FRAGILE", 1, new BigDecimal("7.115"))
 		);
 
 		invoice = InvoiceService.builder()
-				.orderId(UUID.randomUUID())
-				.customerId(ownerId)
+				.order(order)
 				.invoiceNumber("INV-2026-000123")
-				.issuedAt(Instant.parse("2026-12-08T08:00:00Z"))
+				.issuedAt(LocalDateTime.of(2026, 12, 8, 8, 0))
 				.addLines(lines)
 				.build();
 		invoice.setId(invoiceId);
