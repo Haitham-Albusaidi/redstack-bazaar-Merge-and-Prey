@@ -60,6 +60,7 @@ public class Product {
     private Category category;
 
     // Nullable because this field applies to clothes only.
+    @Column(name = "product_size")
     private String size;
 
     // Nullable because this field applies to electronics only.

@@ -16,53 +16,54 @@ import java.util.UUID;
 
 public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
 
-    // Aggregates top-selling products by summed quantity for the given order statuses
-    @Query("""
-            SELECT new com.redstack_bazaar.Merge_and_Prey.DTO.TopProductResponse(
-                product.id, product.name, SUM(item.quantity)
-            )
-            FROM OrderItem item
-            JOIN item.product product
-            JOIN item.order customerOrder
-            WHERE customerOrder.status IN :statuses
-            GROUP BY product.id, product.name
-            ORDER BY SUM(item.quantity) DESC, product.id ASC
-            """)
-    List<TopProductResponse> findTopProducts(
-            @Param("statuses") Collection<OrderStatus> statuses,
-            Pageable pageable
-    );
+	// Aggregates top-selling products by total units for the requested order statuses.
+	@Query("""
+			SELECT new com.redstack_bazaar.Merge_and_Prey.DTO.TopProductResponse(
+				product.id, product.name, SUM(item.quantity)
+			)
+			FROM OrderItem item
+			JOIN item.product product
+			JOIN item.order customerOrder
+			WHERE customerOrder.status IN :statuses
+			GROUP BY product.id, product.name
+			ORDER BY SUM(item.quantity) DESC, product.id ASC
+			""")
+	List<TopProductResponse> findTopProducts(
+			@Param("statuses") Collection<OrderStatus> statuses,
+			Pageable pageable
+	);
 
-    // Aggregates merchandise revenue per vendor for the given order statuses
-    @Query("""
-            SELECT new com.redstack_bazaar.Merge_and_Prey.DTO.VendorRevenueResponse(
-                vendor.id, vendor.shopName, SUM(item.unitPrice * item.quantity)
-            )
-            FROM OrderItem item
-            JOIN item.product product
-            JOIN product.vendor vendor
-            JOIN item.order customerOrder
-            WHERE customerOrder.status IN :statuses
-            GROUP BY vendor.id, vendor.shopName
-            ORDER BY SUM(item.unitPrice * item.quantity) DESC, vendor.id ASC
-            """)
-    List<VendorRevenueResponse> findRevenueByVendor(
-            @Param("statuses") Collection<OrderStatus> statuses
-    );
+	
+	// Aggregates merchandise revenue by vendor for the requested order statuses.
+	@Query("""
+			SELECT new com.redstack_bazaar.Merge_and_Prey.DTO.VendorRevenueResponse(
+				vendor.id, vendor.shopName, SUM(item.unitPrice * item.quantity)
+			)
+			FROM OrderItem item
+			JOIN item.product product
+			JOIN product.vendor vendor
+			JOIN item.order customerOrder
+			WHERE customerOrder.status IN :statuses
+			GROUP BY vendor.id, vendor.shopName
+			ORDER BY SUM(item.unitPrice * item.quantity) DESC, vendor.id ASC
+			""")
+	List<VendorRevenueResponse> findRevenueByVendor(
+			@Param("statuses") Collection<OrderStatus> statuses
+	);
 
-    // Aggregates merchandise revenue per category for the given order statuses
-    @Query("""
-            SELECT new com.redstack_bazaar.Merge_and_Prey.DTO.CategoryRevenueResponse(
-                product.category, SUM(item.unitPrice * item.quantity)
-            )
-            FROM OrderItem item
-            JOIN item.product product
-            JOIN item.order customerOrder
-            WHERE customerOrder.status IN :statuses
-            GROUP BY product.category
-            ORDER BY SUM(item.unitPrice * item.quantity) DESC, product.category ASC
-            """)
-    List<CategoryRevenueResponse> findRevenueByCategory(
-            @Param("statuses") Collection<OrderStatus> statuses
-    );
+	// Aggregates merchandise revenue by category for the requested order statuses.
+	@Query("""
+			SELECT new com.redstack_bazaar.Merge_and_Prey.DTO.CategoryRevenueResponse(
+				product.category, SUM(item.unitPrice * item.quantity)
+			)
+			FROM OrderItem item
+			JOIN item.product product
+			JOIN item.order customerOrder
+			WHERE customerOrder.status IN :statuses
+			GROUP BY product.category
+			ORDER BY SUM(item.unitPrice * item.quantity) DESC, product.category ASC
+			""")
+	List<CategoryRevenueResponse> findRevenueByCategory(
+			@Param("statuses") Collection<OrderStatus> statuses
+	);
 }

@@ -1,0 +1,255 @@
+package com.redstack_bazaar.Merge_and_Prey.Service;
+
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceReferenceResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderItemRequest;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderLineResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderRequest;
+import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderResponse;
+import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
+import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
+import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
+import com.redstack_bazaar.Merge_and_Prey.Entities.OrderItem;
+import com.redstack_bazaar.Merge_and_Prey.Entities.Product;
+import com.redstack_bazaar.Merge_and_Prey.enums.Role;
+import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
+import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
+import com.redstack_bazaar.Merge_and_Prey.repository.ProductRepository;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class OrderService {
+
+	private final AppUserRepository appUserRepository;
+	private final CustomerOrderRepository customerOrderRepository;
+	private final ProductRepository productRepository;
+	private final InvoiceService invoiceService;
+
+	public OrderService(
+			AppUserRepository appUserRepository,
+			CustomerOrderRepository customerOrderRepository,
+			ProductRepository productRepository,
+			InvoiceService invoiceService) {
+		this.appUserRepository = appUserRepository;
+		this.customerOrderRepository = customerOrderRepository;
+		this.productRepository = productRepository;
+		this.invoiceService = invoiceService;
+	}
+
+	@Transactional
+	public PlaceOrderResponse placeOrder(UUID customerId, Role customerRole, PlaceOrderRequest request) {
+		if (customerRole != Role.CUSTOMER) {
+			throw new AccessDeniedException("Only customers can place orders");
+		}
+
+		Optional<AppUser> customerResult = appUserRepository.findById(customerId);
+		if (customerResult.isEmpty()) {
+			throw new UserNotFoundException(customerId);
+		}
+		AppUser customer = customerResult.get();
+		Map<UUID, Integer> requestedQuantities = combineDuplicateProducts(request.items());
+		List<PreparedOrderItem> preparedItems = lockProductsAndCheckStock(requestedQuantities);
+
+		CustomerOrder order = new CustomerOrder(customer);
+		List<InvoiceLineItem> invoiceLines = new ArrayList<>();
+
+		for (PreparedOrderItem preparedItem : preparedItems) {
+			Product product = preparedItem.product();
+			int quantity = preparedItem.quantity();
+			BigDecimal unitPrice = product.getPrice();
+
+			order.addItem(new OrderItem(quantity, unitPrice, product));
+			product.setStock(product.getStock() - quantity);
+			productRepository.save(product);
+
+			invoiceLines.add(new InvoiceLineItem(product.getName(),product.getCategory().name(), quantity, unitPrice));
+		}
+
+		CustomerOrder savedOrder = customerOrderRepository.saveAndFlush(order);
+		Invoice invoice = invoiceService.generateInvoiceForOrder(savedOrder, invoiceLines);
+
+		OrderResponse orderResponse = createOrderResponse(savedOrder, savedOrder.getItems());
+		InvoiceReferenceResponse invoiceResponse = new InvoiceReferenceResponse(invoice.getId(), invoice.getInvoiceNumber());
+		return new PlaceOrderResponse(orderResponse, invoiceResponse);
+	}
+
+	@Transactional(readOnly = true)
+	public List<OrderResponse> getOrders(UUID requesterId, Role requesterRole) {
+		List<CustomerOrder> orders;
+		if (requesterRole == Role.ADMIN) {
+			orders = customerOrderRepository.findAllWithItemsAndProducts();
+		} else if (requesterRole == Role.CUSTOMER) {
+			orders = customerOrderRepository.findAllByCustomerIdWithItems(requesterId);
+		} else if (requesterRole == Role.VENDOR) {
+			orders = customerOrderRepository.findAllForVendor(requesterId);
+		} else {
+			throw new AccessDeniedException("You do not have permission to view orders");
+		}
+
+		List<OrderResponse> responses = new ArrayList<>();
+		for (CustomerOrder order : orders) {
+			List<OrderItem> visibleItems = getVisibleItems(order, requesterId, requesterRole);
+			responses.add(createOrderResponse(order, visibleItems));
+		}
+		return responses;
+	}
+
+	@Transactional(readOnly = true)
+	public OrderResponse getOrder(UUID orderId, UUID requesterId, Role requesterRole) {
+		if (requesterRole != Role.ADMIN && requesterRole != Role.CUSTOMER && requesterRole != Role.VENDOR) {
+			throw new AccessDeniedException("You do not have permission to view orders");
+		}
+
+		Optional<CustomerOrder> orderResult = customerOrderRepository.findByIdWithItems(orderId);
+		if (orderResult.isEmpty()) {
+			throw new OrderNotFoundException(orderId);
+		}
+		CustomerOrder order = orderResult.get();
+		List<OrderItem> visibleItems = getVisibleItems(order, requesterId, requesterRole);
+
+		if (requesterRole == Role.CUSTOMER && !order.getCustomer().getId().equals(requesterId)) {
+			throw new OrderNotFoundException(orderId);
+		}
+		if (requesterRole == Role.VENDOR && visibleItems.isEmpty()) {
+			throw new OrderNotFoundException(orderId);
+		}
+		return createOrderResponse(order, visibleItems);
+	}
+
+	private Map<UUID, Integer> combineDuplicateProducts(List<OrderItemRequest> requestedItems) {
+		// Combine duplicate product IDs before checking inventory.
+		Map<UUID, Integer> quantitiesByProduct = new LinkedHashMap<>();
+		for (OrderItemRequest item : requestedItems) {
+			UUID productId = item.productId();
+			int quantity = item.quantity();
+			Integer currentQuantity = quantitiesByProduct.get(productId);
+
+			if (currentQuantity == null) {
+				quantitiesByProduct.put(productId, quantity);
+			} else {
+				if (quantity > Integer.MAX_VALUE - currentQuantity) {
+					throw new InvalidOrderRequestException("Combined quantity exceeds the maximum for product " + productId);
+				}
+				quantitiesByProduct.put(productId, currentQuantity + quantity);
+			}
+		}
+		return quantitiesByProduct;
+	}
+
+	private List<PreparedOrderItem> lockProductsAndCheckStock(Map<UUID, Integer> requestedQuantities) {
+		List<UUID> productIds = new ArrayList<>(requestedQuantities.keySet());
+		// Lock rows in the same order across checkouts to reduce deadlock risk.
+		Collections.sort(productIds);
+
+		Map<UUID, Product> lockedProducts = new LinkedHashMap<>();
+		for (UUID productId : productIds) {
+			int quantity = requestedQuantities.get(productId);
+			Optional<Product> productResult = productRepository.findByIdForUpdate(productId);
+			if (productResult.isEmpty()) {
+				throw new ProductNotFoundException(productId);
+			}
+			Product product = productResult.get();
+
+			if (product.getStock() < quantity) {
+				throw new InsufficientStockException(productId, quantity, product.getStock());
+			}
+			lockedProducts.put(productId, product);
+		}
+
+		List<PreparedOrderItem> preparedItems = new ArrayList<>();
+		for (Map.Entry<UUID, Integer> entry : requestedQuantities.entrySet()) {
+			Product product = lockedProducts.get(entry.getKey());
+			preparedItems.add(new PreparedOrderItem(product, entry.getValue()));
+		}
+		return preparedItems;
+	}
+
+	private List<OrderItem> getVisibleItems(CustomerOrder order, UUID requesterId, Role requesterRole) {
+		if (requesterRole == Role.ADMIN) {
+			return order.getItems();
+		}
+
+		if (requesterRole == Role.CUSTOMER) {
+			if (order.getCustomer().getId().equals(requesterId)) {
+				return order.getItems();
+			}
+			return List.of();
+		}
+
+		List<OrderItem> visibleItems = new ArrayList<>();
+		for (OrderItem item : order.getItems()) {
+			UUID vendorUserId = item.getProduct().getVendor().getUser().getId();
+			if (vendorUserId.equals(requesterId)) {
+				visibleItems.add(item);
+			}
+		}
+		return visibleItems;
+	}
+
+	private OrderResponse createOrderResponse(CustomerOrder order, List<OrderItem> items) {
+		List<OrderLineResponse> lineResponses = new ArrayList<>();
+		BigDecimal total = BigDecimal.ZERO;
+
+		for (OrderItem item : items) {
+			Product product = item.getProduct();
+			BigDecimal lineTotal = item.lineTotal();
+			total = total.add(lineTotal);
+			lineResponses.add(new OrderLineResponse(product.getId(), product.getName(), item.getQuantity(), item.getUnitPrice(), lineTotal));
+		}
+
+		return new OrderResponse(order.getId(), order.getStatus(), order.getPlacedAt(), total, lineResponses);
+	}
+
+	private record PreparedOrderItem(Product product, int quantity) {
+	}
+
+
+	//Exceptions
+
+	public static class UserNotFoundException extends RuntimeException {
+
+		public UserNotFoundException(UUID userId) {
+			super("Customer not found: " + userId);
+		}
+	}
+
+	public static class ProductNotFoundException extends RuntimeException {
+
+		public ProductNotFoundException(UUID productId) {
+			super("Product not found: " + productId);
+		}
+	}
+
+	public static class OrderNotFoundException extends RuntimeException {
+
+		public OrderNotFoundException(UUID orderId) {
+			super("Order not found: " + orderId);
+		}
+	}
+
+	public static class InsufficientStockException extends RuntimeException {
+
+		public InsufficientStockException(UUID productId, int requested, int available) {
+			super("Insufficient stock for product " + productId + ": requested " + requested + ", available " + available);
+		}
+	}
+
+	public static class InvalidOrderRequestException extends RuntimeException {
+
+		public InvalidOrderRequestException(String message) {
+			super(message);
+		}
+	}
+}
