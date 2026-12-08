@@ -2,12 +2,9 @@ package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
-import com.redstack_bazaar.Merge_and_Prey.Service.CategoryFeeCalculator;
-import com.redstack_bazaar.Merge_and_Prey.Service.DefaultCategoryFeeCalculator;
-import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceBuilder;
-import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceFileService;
-import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceNumberGenerator;
+import com.redstack_bazaar.Merge_and_Prey.Entities.InvoiceNumberCounter;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
+import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceNumberCounterRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +17,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,8 +45,8 @@ class InvoiceControllerTest {
 	Path tempDir;
 
 	private InvoiceRepository invoiceRepository;
-	private InvoiceNumberGenerator invoiceNumberGenerator;
-	private InvoiceFileService invoiceFileService;
+	private InvoiceNumberCounterRepository counterRepository;
+	private InvoiceService invoiceService;
 	private MockMvc mockMvc;
 
 	private UUID ownerId;
@@ -58,16 +57,16 @@ class InvoiceControllerTest {
 	@BeforeEach
 	void setUp() {
 		invoiceRepository = mock(InvoiceRepository.class);
-		invoiceNumberGenerator = mock(InvoiceNumberGenerator.class);
-		invoiceFileService = spy(new InvoiceFileService(tempDir));
-		CategoryFeeCalculator feeCalculator = new DefaultCategoryFeeCalculator();
-		InvoiceService invoiceService = new InvoiceService(
+		counterRepository = mock(InvoiceNumberCounterRepository.class);
+		Clock fixedClock = Clock.fixed(Instant.parse("2026-12-08T08:00:00Z"), ZoneOffset.UTC);
+		invoiceService = spy(new InvoiceService(
 				invoiceRepository,
-				invoiceNumberGenerator,
-				feeCalculator,
-				mock(ApplicationEventPublisher.class)
-		);
-		mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(invoiceService, invoiceFileService)).build();
+				counterRepository,
+				mock(ApplicationEventPublisher.class),
+				tempDir,
+				fixedClock
+		));
+		mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(invoiceService)).build();
 
 		ownerId = UUID.randomUUID();
 		invoiceId = UUID.randomUUID();
@@ -76,18 +75,17 @@ class InvoiceControllerTest {
 				new InvoiceLineItem("Glass Vase", "FRAGILE", 1, new BigDecimal("7.115"))
 		);
 
-		invoice = InvoiceBuilder.create()
+		invoice = InvoiceService.builder()
 				.orderId(UUID.randomUUID())
 				.customerId(ownerId)
 				.invoiceNumber("INV-2026-000123")
 				.issuedAt(Instant.parse("2026-12-08T08:00:00Z"))
-				.feeCalculator(feeCalculator)
 				.addLines(lines)
 				.build();
 		invoice.setId(invoiceId);
 
-		invoiceFileService.writeInvoiceFile(invoice, lines);
-		clearInvocations(invoiceFileService);
+		invoiceService.writeInvoiceFile(invoice, lines);
+		clearInvocations(invoiceService);
 		when(invoiceRepository.findById(invoiceId)).thenReturn(Optional.of(invoice));
 	}
 
@@ -121,7 +119,7 @@ class InvoiceControllerTest {
 		mockMvc.perform(get("/api/invoices/{id}/download", invoiceId).principal(otherAuth))
 				.andExpect(status().isForbidden());
 
-		verify(invoiceFileService, never()).resolveSafePath(invoice.getFilePath());
+		verify(invoiceService, never()).resolveSafePath(invoice.getFilePath());
 	}
 
 	// Verifies a missing invoice returns 404 Not Found
@@ -141,7 +139,9 @@ class InvoiceControllerTest {
 		UUID orderId = UUID.randomUUID();
 		UUID customerId = UUID.randomUUID();
 		when(invoiceRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
-		when(invoiceNumberGenerator.nextInvoiceNumber()).thenReturn("INV-2026-000124");
+		when(counterRepository.findWithLockByCounterYear(2026))
+				.thenReturn(Optional.of(new InvoiceNumberCounter(2026, 123L)));
+		when(counterRepository.saveAndFlush(any(InvoiceNumberCounter.class))).thenAnswer(inv -> inv.getArgument(0));
 		when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> {
 			Invoice saved = inv.getArgument(0);
 			saved.setId(UUID.randomUUID());

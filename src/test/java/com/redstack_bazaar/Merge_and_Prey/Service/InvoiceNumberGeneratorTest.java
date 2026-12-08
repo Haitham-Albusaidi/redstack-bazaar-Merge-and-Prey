@@ -2,8 +2,11 @@ package com.redstack_bazaar.Merge_and_Prey.Service;
 
 import com.redstack_bazaar.Merge_and_Prey.Entities.InvoiceNumberCounter;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceNumberCounterRepository;
+import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -26,15 +29,21 @@ class InvoiceNumberGeneratorTest {
 		when(repository.saveAndFlush(any(InvoiceNumberCounter.class))).thenAnswer(inv -> inv.getArgument(0));
 
 		Clock fixedClock = Clock.fixed(Instant.parse("2026-12-08T08:00:00Z"), ZoneOffset.UTC);
-		InvoiceNumberGenerator generator = new InvoiceNumberGenerator(repository, fixedClock);
+		InvoiceService invoiceService = new InvoiceService(
+				mock(InvoiceRepository.class),
+				repository,
+				mock(ApplicationEventPublisher.class),
+				Path.of("invoices"),
+				fixedClock
+		);
 
-		assertEquals("INV-2026-000123", generator.nextInvoiceNumber());
-		assertEquals("INV-2026-000124", generator.nextInvoiceNumber());
+		assertEquals("INV-2026-000123", invoiceService.nextInvoiceNumber());
+		assertEquals("INV-2026-000124", invoiceService.nextInvoiceNumber());
 	}
 
 	// Verifies non-positive sequence numbers are rejected
 	@Test
 	void rejectsNonPositiveSequence() {
-		assertThrows(IllegalArgumentException.class, () -> InvoiceNumberGenerator.formatInvoiceNumber(2026, 0));
+		assertThrows(IllegalArgumentException.class, () -> InvoiceService.formatInvoiceNumber(2026, 0));
 	}
 }

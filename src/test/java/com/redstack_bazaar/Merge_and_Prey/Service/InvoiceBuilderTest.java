@@ -20,7 +20,7 @@ class InvoiceBuilderTest {
 		Instant issuedAt = Instant.parse("2026-12-08T08:00:00Z");
 
 		// VAT base policy: VAT (5%) is calculated on (subtotal + category fees) and rounded HALF_UP to 3 decimals.
-		Invoice invoice = InvoiceBuilder.create()
+		Invoice invoice = InvoiceService.builder()
 				.orderId(orderId)
 				.customerId(customerId)
 				.invoiceNumber("INV-2026-000123")

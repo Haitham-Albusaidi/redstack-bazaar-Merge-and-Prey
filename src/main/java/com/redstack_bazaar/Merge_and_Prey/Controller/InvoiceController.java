@@ -3,8 +3,6 @@ package com.redstack_bazaar.Merge_and_Prey.Controller;
 import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
-import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceFileService;
-import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceNotFoundException;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
 import jakarta.validation.Valid;
 import org.springframework.core.io.FileSystemResource;
@@ -40,12 +38,10 @@ public class InvoiceController {
 	private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);
 
 	private final InvoiceService invoiceService;
-	private final InvoiceFileService invoiceFileService;
 
-	// Injects invoice authorization and file resolution services
-	public InvoiceController(InvoiceService invoiceService, InvoiceFileService invoiceFileService) {
+	// Injects the invoice service
+	public InvoiceController(InvoiceService invoiceService) {
 		this.invoiceService = invoiceService;
-		this.invoiceFileService = invoiceFileService;
 	}
 
 	// Generates an invoice from a validated request DTO and returns its metadata
@@ -62,7 +58,7 @@ public class InvoiceController {
 		UUID requesterId = extractCustomerId(authentication);
 
 		Invoice invoice = invoiceService.getAuthorizedInvoice(id, requesterId, isAdmin);
-		Path resolvedPath = invoiceFileService.resolveSafePath(invoice.getFilePath());
+		Path resolvedPath = invoiceService.resolveSafePath(invoice.getFilePath());
 
 		if (!Files.exists(resolvedPath) || !Files.isRegularFile(resolvedPath)) {
 			return ResponseEntity.notFound().build();
@@ -80,7 +76,7 @@ public class InvoiceController {
 	}
 
 	// Returns 404 when the requested invoice does not exist
-	@ExceptionHandler(InvoiceNotFoundException.class)
+	@ExceptionHandler(InvoiceService.InvoiceNotFoundException.class)
 	public ResponseEntity<Void> handleNotFound() {
 		return ResponseEntity.notFound().build();
 	}
