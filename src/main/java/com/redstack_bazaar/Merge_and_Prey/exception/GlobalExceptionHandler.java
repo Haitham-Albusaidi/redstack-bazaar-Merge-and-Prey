@@ -1,0 +1,47 @@
+package com.redstack_bazaar.Merge_and_Prey.exception;
+
+import com.redstack_bazaar.Merge_and_Prey.DTO.ApiErrorResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
+                                                             HttpHeaders headers, HttpStatusCode status,
+                                                             WebRequest request) {
+        // Use a standard HTTP message by default to keep internal exception details out of the response.
+        HttpStatus standardStatus = HttpStatus.resolve(status.value());
+        String message = standardStatus == null ? "Request failed" : standardStatus.getReasonPhrase();
+        Map<String, String> fieldErrors = Map.of();
+
+        if (exception instanceof MethodArgumentNotValidException validationException) {
+            message = "Request validation failed";
+            // A field can fail multiple rules. Keep the first message for each field.
+            Map<String, String> errors = new LinkedHashMap<>();
+            validationException.getBindingResult().getFieldErrors().forEach(error -> errors.putIfAbsent(
+                    error.getField(), Objects.toString(error.getDefaultMessage(), "Invalid value")));
+            fieldErrors = errors;
+        } else if (exception instanceof HttpMessageNotReadableException) {
+            message = "Request body is missing or invalid JSON";
+        }
+
+        String path = ((ServletWebRequest) request).getRequest().getRequestURI();
+        ApiErrorResponse response = new ApiErrorResponse(status.value(), message, path, fieldErrors);
+        // Replace the response body while keeping the status and headers Spring selected.
+        return super.handleExceptionInternal(exception, response, headers, status, request);
+    }
+}
