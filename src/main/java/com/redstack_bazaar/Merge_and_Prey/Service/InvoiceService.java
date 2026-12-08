@@ -1,15 +1,11 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
-import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
-import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
-import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,8 +53,6 @@ public class InvoiceService {
 	public static final BigDecimal VAT_RATE = new BigDecimal("0.05");
 
 	private static final String INVOICES_PREFIX = "invoices/";
-	private static final String CREATE_SEQUENCE_SQL =
-			"CREATE SEQUENCE invoice_number_seq START WITH 1 INCREMENT BY 1 NOCACHE";
 	private static final Map<String, BigDecimal> DEFAULT_CATEGORY_FEE_RATES = Map.of(
 			"ELECTRONICS", new BigDecimal("0.020"),
 			"FRAGILE", new BigDecimal("0.030"),
@@ -68,18 +62,16 @@ public class InvoiceService {
 
 	private final InvoiceRepository invoiceRepository;
 	private final ApplicationEventPublisher eventPublisher;
-	private final EntityManager entityManager;
 	private final Path invoicesRoot;
 	private final Clock clock;
 
-	// Injects repository, event publisher, entity manager, and invoices directory for Spring
+	// Injects repository, event publisher, and invoices directory for Spring
 	@Autowired
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
 			ApplicationEventPublisher eventPublisher,
-			EntityManager entityManager,
 			@Value("${app.invoices.dir:invoices}") String invoicesDir) {
-		this(invoiceRepository, eventPublisher, entityManager, Path.of(invoicesDir), Clock.systemUTC());
+		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC());
 	}
 
 	// Creates the service with injectable root path and clock for unit tests
@@ -88,28 +80,10 @@ public class InvoiceService {
 			ApplicationEventPublisher eventPublisher,
 			Path invoicesRoot,
 			Clock clock) {
-		this(invoiceRepository, eventPublisher, null, invoicesRoot, clock);
-	}
-
-	// Internal constructor wiring all dependencies
-	private InvoiceService(
-			InvoiceRepository invoiceRepository,
-			ApplicationEventPublisher eventPublisher,
-			EntityManager entityManager,
-			Path invoicesRoot,
-			Clock clock) {
 		this.invoiceRepository = invoiceRepository;
 		this.eventPublisher = eventPublisher;
-		this.entityManager = entityManager;
 		this.invoicesRoot = invoicesRoot.toAbsolutePath().normalize();
 		this.clock = clock;
-	}
-
-	// Generates an invoice from a request DTO and maps the result to a response DTO
-	@Transactional
-	public InvoiceResponse generateInvoice(GenerateInvoiceRequest request) {
-		Invoice invoice = generateInvoiceForOrder(request.orderId(), request.customerId(), request.lines());
-		return InvoiceResponse.from(invoice);
 	}
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output
@@ -243,34 +217,13 @@ public class InvoiceService {
 		return lineItem.lineTotal().multiply(rate);
 	}
 
-	// Queries the Oracle sequence, creating it first if missing
+	// Queries the Oracle sequence for the next invoice sequence value
 	private long nextSequenceValue() {
-		try {
-			Long value = invoiceRepository.nextInvoiceSequenceValue();
-			if (value == null) {
-				throw new IllegalStateException("Oracle sequence invoice_number_seq returned null");
-			}
-			return value;
-		} catch (DataAccessException ex) {
-			if (entityManager == null) {
-				throw ex;
-			}
-			ensureSequenceExists();
-			Long value = invoiceRepository.nextInvoiceSequenceValue();
-			if (value == null) {
-				throw new IllegalStateException("Oracle sequence invoice_number_seq returned null");
-			}
-			return value;
+		Long value = invoiceRepository.nextInvoiceSequenceValue();
+		if (value == null) {
+			throw new IllegalStateException("Oracle sequence invoice_number_seq returned null");
 		}
-	}
-
-	// Creates invoice_number_seq in Oracle if it does not already exist
-	private void ensureSequenceExists() {
-		try {
-			entityManager.createNativeQuery(CREATE_SEQUENCE_SQL).executeUpdate();
-		} catch (RuntimeException ignored) {
-			// Ignore if another concurrent session created the sequence first
-		}
+		return value;
 	}
 
 	// Atomically moves the temp file into place, falling back if atomic move is unsupported

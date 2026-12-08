@@ -8,7 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -23,7 +22,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -31,10 +29,8 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class InvoiceControllerTest {
@@ -126,39 +122,5 @@ class InvoiceControllerTest {
 
 		mockMvc.perform(get("/api/invoices/{id}/download", missingId).principal(ownerAuth))
 				.andExpect(status().isNotFound());
-	}
-
-	// Verifies POST /api/invoices accepts GenerateInvoiceRequest and returns InvoiceResponse
-	@Test
-	void generateInvoiceEndpointReturnsCreatedResponse() throws Exception {
-		UUID orderId = UUID.randomUUID();
-		UUID customerId = UUID.randomUUID();
-		when(invoiceRepository.findByOrderId(orderId)).thenReturn(Optional.empty());
-		when(invoiceRepository.nextInvoiceSequenceValue()).thenReturn(124L);
-		when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> {
-			Invoice saved = inv.getArgument(0);
-			saved.setId(UUID.randomUUID());
-			return saved;
-		});
-
-		String body = """
-				{
-				  "orderId": "%s",
-				  "customerId": "%s",
-				  "lines": [
-				    {"itemName": "Wireless Mouse", "category": "ELECTRONICS", "quantity": 2, "unitPrice": 12.345}
-				  ]
-				}
-				""".formatted(orderId, customerId);
-
-		mockMvc.perform(post("/api/invoices")
-						.contentType(MediaType.APPLICATION_JSON)
-						.content(body))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.invoiceNumber").value("INV-2026-000124"))
-				.andExpect(jsonPath("$.subtotal").value(24.690))
-				.andExpect(jsonPath("$.fees").value(0.494))
-				.andExpect(jsonPath("$.vat").value(1.259))
-				.andExpect(jsonPath("$.total").value(26.443));
 	}
 }
