@@ -1,8 +1,10 @@
 package com.redstack_bazaar.Merge_and_Prey.repository;
 
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,4 +33,10 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
 	@Query("SELECT customerOrder FROM CustomerOrder customerOrder "
 			+ "WHERE customerOrder.id = :orderId")
 	Optional<CustomerOrder> findByIdWithItems(@Param("orderId") UUID orderId);
+
+	// Locks the order row for update to prevent concurrent status transitions.
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT customerOrder FROM CustomerOrder customerOrder "
+			+ "WHERE customerOrder.id = :orderId")
+	Optional<CustomerOrder> findByIdForUpdate(@Param("orderId") UUID orderId);
 }
