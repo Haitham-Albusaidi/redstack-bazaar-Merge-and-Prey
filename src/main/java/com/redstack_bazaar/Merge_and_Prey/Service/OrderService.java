@@ -12,6 +12,7 @@ import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Entities.OrderItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Product;
+import com.redstack_bazaar.Merge_and_Prey.enums.OrderStatus;
 import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
@@ -23,14 +24,24 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class OrderService {
+
+	private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_STATUS_TRANSITIONS = Map.of(
+			OrderStatus.PLACED, EnumSet.of(OrderStatus.PAID, OrderStatus.CANCELLED),
+			OrderStatus.PAID, EnumSet.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
+			OrderStatus.SHIPPED, EnumSet.of(OrderStatus.DELIVERED),
+			OrderStatus.DELIVERED, EnumSet.noneOf(OrderStatus.class),
+			OrderStatus.CANCELLED, EnumSet.noneOf(OrderStatus.class)
+	);
 
 	private final AppUserRepository appUserRepository;
 	private final CustomerOrderRepository customerOrderRepository;
@@ -126,6 +137,74 @@ public class OrderService {
 			throw new OrderNotFoundException(orderId);
 		}
 		return createOrderResponse(order, visibleItems);
+	}
+
+	// Enforces allowed order status transitions under a row lock and restores stock once on cancellation.
+	@Transactional
+	public OrderResponse updateOrderStatus(UUID orderId, OrderStatus targetStatus, Role requesterRole) {
+		if (requesterRole != Role.STAFF && requesterRole != Role.ADMIN) {
+			throw new AccessDeniedException("Only staff or admins can update order status");
+		}
+
+		CustomerOrder order = customerOrderRepository.findByIdForUpdate(orderId)
+				.orElseThrow(() -> new OrderNotFoundException(orderId));
+
+		validateStatusTransition(order.getStatus(), targetStatus);
+
+		if (targetStatus == OrderStatus.CANCELLED) {
+			restoreOrderStock(order.getItems());
+		}
+
+		order.setStatus(targetStatus);
+		CustomerOrder savedOrder = customerOrderRepository.save(order);
+		return createOrderResponse(savedOrder, savedOrder.getItems());
+	}
+
+	// Checks whether transitioning from currentStatus to targetStatus is permitted.
+	private void validateStatusTransition(OrderStatus currentStatus, OrderStatus targetStatus) {
+		Set<OrderStatus> allowed = ALLOWED_STATUS_TRANSITIONS.getOrDefault(currentStatus, Set.of());
+		if (!allowed.contains(targetStatus)) {
+			throw new InvalidOrderStatusTransitionException(currentStatus, targetStatus);
+		}
+	}
+
+	// Restores product stock for cancelled order items using sorted pessimistic locks.
+	private void restoreOrderStock(List<OrderItem> items) {
+		Map<UUID, Integer> quantitiesByProduct = new LinkedHashMap<>();
+		for (OrderItem item : items) {
+			UUID productId = item.getProduct().getId();
+			int itemQuantity = item.getQuantity();
+			Integer existing = quantitiesByProduct.get(productId);
+			if (existing == null) {
+				quantitiesByProduct.put(productId, itemQuantity);
+			} else {
+				if (itemQuantity > Integer.MAX_VALUE - existing) {
+					throw new StockOverflowException(productId, existing, itemQuantity);
+				}
+				quantitiesByProduct.put(productId, existing + itemQuantity);
+			}
+		}
+
+		List<UUID> productIds = new ArrayList<>(quantitiesByProduct.keySet());
+		Collections.sort(productIds);
+
+		// Lock and validate all products before mutating any stock so overflow leaves state untouched.
+		Map<Product, Integer> updatedStocks = new LinkedHashMap<>();
+		for (UUID productId : productIds) {
+			Product product = productRepository.findByIdForUpdate(productId)
+					.orElseThrow(() -> new ProductNotFoundException(productId));
+			int quantityToRestore = quantitiesByProduct.get(productId);
+			if ((long) product.getStock() + quantityToRestore > Integer.MAX_VALUE) {
+				throw new StockOverflowException(productId, product.getStock(), quantityToRestore);
+			}
+			updatedStocks.put(product, product.getStock() + quantityToRestore);
+		}
+
+		for (Map.Entry<Product, Integer> entry : updatedStocks.entrySet()) {
+			Product product = entry.getKey();
+			product.setStock(entry.getValue());
+			productRepository.save(product);
+		}
 	}
 
 	private Map<UUID, Integer> combineDuplicateProducts(List<OrderItemRequest> requestedItems) {
@@ -250,6 +329,23 @@ public class OrderService {
 
 		public InvalidOrderRequestException(String message) {
 			super(message);
+		}
+	}
+
+	// Thrown when an order status transition violates the workflow rules.
+	public static class InvalidOrderStatusTransitionException extends RuntimeException {
+
+		public InvalidOrderStatusTransitionException(OrderStatus currentStatus, OrderStatus targetStatus) {
+			super("Invalid order status transition from " + currentStatus + " to " + targetStatus);
+		}
+	}
+
+	// Thrown when restoring stock on cancellation would exceed Integer.MAX_VALUE.
+	public static class StockOverflowException extends RuntimeException {
+
+		public StockOverflowException(UUID productId, int currentStock, int restoreQuantity) {
+			super("Cannot cancel order: restoring " + restoreQuantity + " units for product " + productId
+					+ " with stock " + currentStock + " would exceed the maximum stock limit of " + Integer.MAX_VALUE);
 		}
 	}
 }
