@@ -46,6 +46,16 @@ The app runs on [localhost:8080](http://localhost:8080). Check the console for `
 
 When you're done, stop the app and run `docker compose down`. Your local Oracle data stays in the Docker volume.
 
+## Storefront
+
+Start Oracle and the Spring Boot app using the local setup above, then open [the storefront](http://localhost:8080/). Spring serves the page and API from the same origin, so the page uses the API on whichever host and port served it.
+
+1. Sign in with a customer account. With demo seeding enabled, use `demo.customer@redstack.om` and the value of `DEMO_PASSWORD` from your local `.env`.
+2. Add products to your basket and choose **Place order**.
+3. Select **Download invoice** in the order confirmation.
+
+The page verifies the account with `GET /api/me` and keeps the HTTP Basic credentials in page memory until sign-out or refresh.
+
 ## API and sign-in
 
 Open [Swagger UI](http://localhost:8080/docs) or the [OpenAPI JSON](http://localhost:8080/v3/api-docs) without signing in.

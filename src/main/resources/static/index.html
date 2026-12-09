@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#edf1e9">
+    <title>RedStack Bazaar</title>
+    <link rel="stylesheet" href="/storefront.css">
+    <script src="/storefront.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#catalog">Skip to products</a>
+    <header class="site-header">
+        <div class="frame header-inner">
+            <a class="wordmark" href="/">RedStack <span>Bazaar</span></a>
+            <nav class="header-actions" aria-label="Storefront">
+                <a class="cart-link" href="#cart">Basket <span id="basket-count">0</span></a>
+                <button id="account-button" type="button">Sign in</button>
+            </nav>
+        </div>
+    </header>
+    <main class="frame">
+        <section class="intro" aria-labelledby="page-title">
+            <h1 id="page-title">The Bazaar</h1>
+            <p>Browse clothes, electronics, furniture, and toys, all in one place.</p>
+            <div class="intro-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        </section>
+        <div class="shop">
+            <section id="catalog" aria-labelledby="catalog-title">
+                <div class="section-heading">
+                    <h2 id="catalog-title">Shop products</h2>
+                    <p id="results-count"></p>
+                </div>
+                <form id="filters" class="filters" role="search">
+                    <label class="search">Search products
+                        <span class="search-field">
+                            <input name="q" type="search" maxlength="120" placeholder="Search by name">
+                            <button type="submit">Search</button>
+                        </span>
+                    </label>
+                    <label>Category
+                        <select name="category">
+                            <option value="">All categories</option>
+                            <option value="CLOTHES">Clothes</option>
+                            <option value="ELECTRONICS">Electronics</option>
+                            <option value="FURNITURE">Furniture</option>
+                            <option value="TOYS">Toys</option>
+                        </select>
+                    </label>
+                    <label>Sort by
+                        <select name="sort">
+                            <option value="name,asc">Name A–Z</option>
+                            <option value="price,asc">Price low to high</option>
+                            <option value="price,desc">Price high to low</option>
+                        </select>
+                    </label>
+                </form>
+                <div class="catalog-state">
+                    <p id="catalog-status" role="status">Loading products…</p>
+                    <button id="catalog-retry" type="button" hidden>Retry</button>
+                </div>
+                <ul id="products" class="product-list" aria-label="Products"></ul>
+                <nav id="pagination" class="pagination" aria-label="Catalog pages" hidden>
+                    <button type="button" id="previous-page">Previous</button>
+                    <span id="page-indicator" aria-live="polite"></span>
+                    <button type="button" id="next-page">Next</button>
+                </nav>
+            </section>
+            <aside id="cart" aria-labelledby="cart-title">
+                <div class="basket">
+                    <div class="section-heading">
+                        <h2 id="cart-title">Your basket</h2>
+                        <span id="cart-count">0 items</span>
+                    </div>
+                    <p id="cart-empty">Add a product to start your order.</p>
+                    <ul id="cart-items" aria-label="Basket items"></ul>
+                    <div class="subtotal"><span>Subtotal</span><strong id="cart-total">0.000 OMR</strong></div>
+                    <button id="checkout" class="primary" type="button" disabled>Sign in to order</button>
+                    <p id="checkout-error" class="error" role="alert" hidden></p>
+                </div>
+                <section id="confirmation" class="receipt" aria-labelledby="receipt-title" hidden>
+                    <h2 id="receipt-title" tabindex="-1">Order placed</h2>
+                    <dl>
+                        <div><dt>Order ID</dt><dd id="order-id"></dd></div>
+                        <div><dt>Order total</dt><dd id="order-total"></dd></div>
+                        <div><dt>Invoice</dt><dd id="invoice-number"></dd></div>
+                    </dl>
+                    <button id="download-invoice" type="button">Download invoice</button>
+                    <p id="invoice-error" class="error" role="alert" hidden></p>
+                </section>
+            </aside>
+        </div>
+        <p id="announcement" class="visually-hidden" role="status"></p>
+    </main>
+    <dialog id="sign-in" aria-labelledby="sign-in-title">
+        <div class="section-heading">
+            <h2 id="sign-in-title">Sign in</h2>
+            <button id="close-sign-in" type="button">Cancel</button>
+        </div>
+        <form id="sign-in-form">
+            <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+            <p id="sign-in-error" class="error" role="alert" hidden></p>
+            <button class="primary" type="submit">Sign in</button>
+        </form>
+    </dialog>
+</body>
+</html>

@@ -54,6 +54,8 @@ public class SecurityConfig {
 								"/v3/api-docs/**",
 								"/error"
 						).permitAll()
+						.requestMatchers(HttpMethod.GET, "/", "/index.html", "/storefront.css", "/storefront.js").permitAll()
+						.requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/storefront.css", "/storefront.js").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/scanner/decode").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/signup").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
