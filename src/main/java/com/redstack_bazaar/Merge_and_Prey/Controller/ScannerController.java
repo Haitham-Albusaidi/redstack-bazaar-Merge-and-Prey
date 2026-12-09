@@ -1,6 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.scanner.SequenceDecoder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,11 +16,9 @@ import java.util.List;
 @RequestMapping("/api/scanner")
 public class ScannerController {
 
-    private final SequenceDecoder sequenceDecoder;
+    @Autowired
+    private SequenceDecoder sequenceDecoder;
 
-    public ScannerController(SequenceDecoder sequenceDecoder) {
-        this.sequenceDecoder = sequenceDecoder;
-    }
     @GetMapping("/decode")
     public ResponseEntity<List<Integer>> decodee(
             @RequestParam(name = "input", defaultValue = "") String input) {

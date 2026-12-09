@@ -11,6 +11,7 @@ import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.ProductRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.ScanRecordRepository;
 import com.redstack_bazaar.Merge_and_Prey.scanner.SequenceDecoder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,21 +24,17 @@ import java.util.UUID;
 
 @Service
 public class InventoryScanService {
-    private final SequenceDecoder sequenceDecoder;
-    private final ProductRepository productRepository;
-    private final ScanRecordRepository scanRecordRepository;
-    private final AppUserRepository appUserRepository;
+    @Autowired
+    private SequenceDecoder sequenceDecoder;
 
-    public InventoryScanService(
-            SequenceDecoder sequenceDecoder,
-            ProductRepository productRepository,
-            ScanRecordRepository scanRecordRepository,
-            AppUserRepository appUserRepository) {
-        this.sequenceDecoder = sequenceDecoder;
-        this.productRepository = productRepository;
-        this.scanRecordRepository = scanRecordRepository;
-        this.appUserRepository = appUserRepository;
-    }
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private ScanRecordRepository scanRecordRepository;
+
+    @Autowired
+    private AppUserRepository appUserRepository;
 
     @Transactional
     public ScanCreateResponse createScan(ScanCreateRequest request, UUID scannedById, String sourceIp) {

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class AuthServiceTest {
 
@@ -42,7 +43,10 @@ class AuthServiceTest {
 		appUserRepository = mock(AppUserRepository.class);
 		vendorProfileRepository = mock(VendorProfileRepository.class);
 		passwordEncoder = new BCryptPasswordEncoder();
-		authService = new AuthService(appUserRepository, vendorProfileRepository, passwordEncoder);
+		authService = new AuthService();
+		setField(authService, "appUserRepository", appUserRepository);
+		setField(authService, "vendorProfileRepository", vendorProfileRepository);
+		setField(authService, "passwordEncoder", passwordEncoder);
 
 		when(appUserRepository.saveAndFlush(any(AppUser.class))).thenAnswer(invocation -> {
 			AppUser user = invocation.getArgument(0);

@@ -9,6 +9,7 @@ import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.enums.AuthProvider;
 import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ApplicationEventPublisher;
@@ -17,7 +18,6 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,22 +27,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class InvoiceFileServiceTest {
 
 	@TempDir
 	Path tempDir;
 
+	private InvoiceRepository invoiceRepository;
+	private InvoiceService invoiceService;
+
+	@BeforeEach
+	void setUp() {
+		invoiceRepository = mock(InvoiceRepository.class);
+		invoiceService = new InvoiceService();
+		setField(invoiceService, "invoiceRepository", invoiceRepository);
+		setField(invoiceService, "eventPublisher", mock(ApplicationEventPublisher.class));
+		setField(invoiceService, "invoicesDir", tempDir.toString());
+		setField(invoiceService, "categoryRuleRegistry", new CategoryRuleRegistry());
+		invoiceService.initializeInvoicesRoot();
+	}
+
 	// Verifies file creation, content fields, and safe idempotent retry from committed data
 	@Test
 	void writesAndRetriesInvoiceTextFileIdempotently() throws IOException {
-		InvoiceService invoiceService = new InvoiceService(
-				mock(InvoiceRepository.class),
-				mock(ApplicationEventPublisher.class),
-				tempDir,
-				Clock.systemUTC(),
-				new CategoryRuleRegistry()
-		);
 		AppUser customer = new AppUser(
 				"Test Customer",
 				"customer@example.com",
@@ -81,26 +89,12 @@ class InvoiceFileServiceTest {
 	// Verifies path traversal outside the invoices directory is blocked
 	@Test
 	void rejectsPathTraversal() {
-		InvoiceService invoiceService = new InvoiceService(
-				mock(InvoiceRepository.class),
-				mock(ApplicationEventPublisher.class),
-				tempDir,
-				Clock.systemUTC(),
-				new CategoryRuleRegistry()
-		);
 		assertThrows(SecurityException.class, () -> invoiceService.resolveSafePath("../secret.txt"));
 	}
 
 	// Verifies mixed furniture/electronics text file totals match the persisted invoice totals
 	@Test
 	void mixedFurnitureAndElectronicsFileMatchesStoredTotals() throws IOException {
-		InvoiceService invoiceService = new InvoiceService(
-				mock(InvoiceRepository.class),
-				mock(ApplicationEventPublisher.class),
-				tempDir,
-				Clock.systemUTC(),
-				new CategoryRuleRegistry()
-		);
 		AppUser customer = new AppUser(
 				"Test Customer",
 				"customer@example.com",
@@ -133,18 +127,10 @@ class InvoiceFileServiceTest {
 	// Verifies generateInvoiceForOrder uses CategoryRuleRegistry for mixed furniture/electronics orders
 	@Test
 	void generateInvoiceForOrderUsesCategoryRuleRegistryForMixedFurnitureAndElectronics() throws IOException {
-		InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
 		when(invoiceRepository.findByOrderId(any())).thenReturn(java.util.Optional.empty());
 		when(invoiceRepository.nextInvoiceSequenceValue()).thenReturn(124L);
 		when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
 
-		InvoiceService invoiceService = new InvoiceService(
-				invoiceRepository,
-				mock(ApplicationEventPublisher.class),
-				tempDir,
-				Clock.systemUTC(),
-				new CategoryRuleRegistry()
-		);
 		CustomerOrder order = mock(CustomerOrder.class);
 		when(order.getId()).thenReturn(java.util.UUID.randomUUID());
 

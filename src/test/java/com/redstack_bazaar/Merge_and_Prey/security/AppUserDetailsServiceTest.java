@@ -4,6 +4,7 @@ import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.enums.AuthProvider;
 import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -16,11 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class AppUserDetailsServiceTest {
 
 	private final AppUserRepository appUserRepository = mock(AppUserRepository.class);
-	private final AppUserDetailsService service = new AppUserDetailsService(appUserRepository);
+	private final AppUserDetailsService service = new AppUserDetailsService();
+
+	@BeforeEach
+	void setUp() {
+		setField(service, "appUserRepository", appUserRepository);
+	}
 
 	@Test
 	void loadsUserByNormalizedEmailWithRoleAndIdAsName() {

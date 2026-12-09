@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class AdminServiceTest {
 
@@ -34,7 +35,9 @@ class AdminServiceTest {
 	void setUp() {
 		appUserRepository = mock(AppUserRepository.class);
 		vendorProfileRepository = mock(VendorProfileRepository.class);
-		adminService = new AdminService(appUserRepository, vendorProfileRepository);
+		adminService = new AdminService();
+		setField(adminService, "appUserRepository", appUserRepository);
+		setField(adminService, "vendorProfileRepository", vendorProfileRepository);
 	}
 
 	private AppUser user(UUID id, Role role) {

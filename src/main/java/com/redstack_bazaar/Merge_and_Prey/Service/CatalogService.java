@@ -12,6 +12,7 @@ import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.ProductRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.VendorProfileRepository;
 import com.redstack_bazaar.Merge_and_Prey.security.AppUserPrincipal;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -27,7 +28,6 @@ import org.springframework.data.domain.Sort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-
 import java.math.RoundingMode;
 import java.math.BigDecimal;
 import java.util.Locale;
@@ -42,23 +42,23 @@ public class CatalogService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final Set<String> PUBLIC_SORT_FIELDS = Set.of("price", "name");
 
-    private final ProductRepository products;
-    private final VendorProfileRepository vendors;
-    private final AppUserRepository users;
-    private final CategoryRuleRegistry categoryRules;
+    @Autowired
+    private ProductRepository products;
+
+    @Autowired
+    private VendorProfileRepository vendors;
+
+    @Autowired
+    private AppUserRepository users;
+
+    @Autowired
+    private CategoryRuleRegistry categoryRules;
 
     private static final Logger log = LoggerFactory.getLogger(CatalogService.class);
     private static final Set<String> SUPPORTED_CURRENCIES = Set.of("OMR", "USD", "EUR", "GBP");
 
-    private final ExchangeRateClient exchangeRateClient;
-
-    public CatalogService(ProductRepository products, VendorProfileRepository vendors, AppUserRepository users, CategoryRuleRegistry categoryRules, ExchangeRateClient exchangeRateClient) {
-        this.products = products;
-        this.vendors = vendors;
-        this.users = users;
-        this.categoryRules = categoryRules;
-        this.exchangeRateClient = exchangeRateClient;
-    }
+    @Autowired
+    private ExchangeRateClient exchangeRateClient;
 
     /** Public read: returns 404 if the product does not exist. */
     @Transactional(readOnly = true)
