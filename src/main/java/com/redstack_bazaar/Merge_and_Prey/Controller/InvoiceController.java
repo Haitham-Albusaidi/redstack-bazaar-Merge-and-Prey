@@ -1,9 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
-import com.redstack_bazaar.Merge_and_Prey.DTO.ApiErrorResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -11,20 +9,18 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -54,7 +50,7 @@ public class InvoiceController {
 		Path resolvedPath = invoiceService.resolveSafePath(invoice.getFilePath());
 
 		if (!Files.exists(resolvedPath) || !Files.isRegularFile(resolvedPath)) {
-			return ResponseEntity.notFound().build();
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice file not found");
 		}
 
 		String downloadFilename = invoice.getInvoiceNumber() + ".txt";
@@ -66,20 +62,6 @@ public class InvoiceController {
 				.contentType(TEXT_PLAIN_UTF8)
 				.header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
 				.body(new FileSystemResource(resolvedPath));
-	}
-
-	// Returns 404 when the requested invoice does not exist
-	@ExceptionHandler(InvoiceService.InvoiceNotFoundException.class)
-	public ResponseEntity<Void> handleNotFound() {
-		return ResponseEntity.notFound().build();
-	}
-
-	// Returns 403 with the shared error JSON when a customer attempts to download another customer's invoice
-	@ExceptionHandler(AccessDeniedException.class)
-	public ResponseEntity<ApiErrorResponse> handleForbidden(HttpServletRequest request) {
-		return ResponseEntity.status(HttpStatus.FORBIDDEN)
-				.body(new ApiErrorResponse(HttpStatus.FORBIDDEN.value(),
-						"You do not have permission to access this invoice", request.getRequestURI(), Map.of()));
 	}
 
 	// Checks whether the authenticated user holds ROLE_ADMIN
