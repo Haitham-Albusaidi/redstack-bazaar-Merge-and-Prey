@@ -8,6 +8,7 @@ import com.redstack_bazaar.Merge_and_Prey.Service.InventoryScanService;
 import com.redstack_bazaar.Merge_and_Prey.security.AppUserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,11 +29,8 @@ import java.util.UUID;
 @RequestMapping("/api/inventory/scans")
 public class InventoryScanController {
 
-    private final InventoryScanService inventoryScanService;
-
-    public InventoryScanController(InventoryScanService inventoryScanService) {
-        this.inventoryScanService = inventoryScanService;
-    }
+    @Autowired
+    private InventoryScanService inventoryScanService;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")

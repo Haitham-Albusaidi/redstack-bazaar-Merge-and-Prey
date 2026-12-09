@@ -7,6 +7,7 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.VendorStatusUpdateRequest;
 import com.redstack_bazaar.Merge_and_Prey.Service.AdminService;
 import com.redstack_bazaar.Merge_and_Prey.security.AppUserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,12 +27,8 @@ import java.util.UUID;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
-	private final AdminService adminService;
-
-	// Injects the admin service
-	public AdminController(AdminService adminService) {
-		this.adminService = adminService;
-	}
+	@Autowired
+	private AdminService adminService;
 
 	// Changes a user's role
 	@PatchMapping("/users/{id}/role")

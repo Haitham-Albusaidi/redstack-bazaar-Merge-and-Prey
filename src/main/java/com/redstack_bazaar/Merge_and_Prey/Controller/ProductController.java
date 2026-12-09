@@ -4,6 +4,7 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.ProductRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.ProductResponse;
 import com.redstack_bazaar.Merge_and_Prey.Service.CatalogService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -17,11 +18,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
-    private final CatalogService catalogService;
-
-    public ProductController(CatalogService catalogService) {
-        this.catalogService = catalogService;
-    }
+    @Autowired
+    private CatalogService catalogService;
 
     @GetMapping
     public ProductPageResponse search(
@@ -45,8 +43,8 @@ public class ProductController {
     }
     /** Public product read. */
     @GetMapping("/{id}")
-    public ProductResponse get(@PathVariable UUID id) {
-        return catalogService.get(id);
+    public ProductResponse get(@PathVariable UUID id, @RequestParam(required = false) String currency) {
+        return catalogService.get(id, currency);
     }
 
     /** Creates a product and returns 201 with its Location header. */

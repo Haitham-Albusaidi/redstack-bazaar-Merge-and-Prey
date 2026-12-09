@@ -35,6 +35,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -59,15 +60,17 @@ class InvoiceControllerTest {
 	void setUp() {
 		invoiceRepository = mock(InvoiceRepository.class);
 		Clock fixedClock = Clock.fixed(Instant.parse("2026-12-08T08:00:00Z"), ZoneOffset.UTC);
-		invoiceService = spy(new InvoiceService(
-				invoiceRepository,
-				mock(CustomerOrderRepository.class),
-				mock(ApplicationEventPublisher.class),
-				tempDir,
-				fixedClock,
-				new CategoryRuleRegistry()
-		));
-		mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(invoiceService))
+		invoiceService = spy(new InvoiceService());
+		setField(invoiceService, "invoiceRepository", invoiceRepository);
+		setField(invoiceService, "eventPublisher", mock(ApplicationEventPublisher.class));
+		setField(invoiceService, "invoicesRoot", tempDir.toAbsolutePath().normalize());
+		setField(invoiceService, "clock", fixedClock);
+		setField(invoiceService, "categoryRuleRegistry", new CategoryRuleRegistry());
+
+		InvoiceController invoiceController = new InvoiceController();
+		setField(invoiceController, "invoiceService", invoiceService);
+    setField(invoiceService, "customerOrderRepository", mock(CustomerOrderRepository.class));
+		mockMvc = MockMvcBuilders.standaloneSetup(invoiceController)
 				.setControllerAdvice(new GlobalExceptionHandler())
 				.build();
 

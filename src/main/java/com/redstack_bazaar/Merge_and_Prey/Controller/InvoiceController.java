@@ -2,6 +2,7 @@ package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -32,12 +33,8 @@ public class InvoiceController {
 
 	private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);
 
-	private final InvoiceService invoiceService;
-
-	// Injects the invoice service
-	public InvoiceController(InvoiceService invoiceService) {
-		this.invoiceService = invoiceService;
-	}
+	@Autowired
+	private InvoiceService invoiceService;
 
 	// Downloads an invoice text file after verifying customer ownership or admin role
 	@GetMapping("/{id}/download")

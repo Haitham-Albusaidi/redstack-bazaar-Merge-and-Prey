@@ -18,6 +18,7 @@ import com.redstack_bazaar.Merge_and_Prey.enums.Role;
 import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.ProductRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,21 +45,17 @@ public class OrderService {
 			OrderStatus.CANCELLED, EnumSet.noneOf(OrderStatus.class)
 	);
 
-	private final AppUserRepository appUserRepository;
-	private final CustomerOrderRepository customerOrderRepository;
-	private final ProductRepository productRepository;
-	private final InvoiceService invoiceService;
+	@Autowired
+	private AppUserRepository appUserRepository;
 
-	public OrderService(
-			AppUserRepository appUserRepository,
-			CustomerOrderRepository customerOrderRepository,
-			ProductRepository productRepository,
-			InvoiceService invoiceService) {
-		this.appUserRepository = appUserRepository;
-		this.customerOrderRepository = customerOrderRepository;
-		this.productRepository = productRepository;
-		this.invoiceService = invoiceService;
-	}
+	@Autowired
+	private CustomerOrderRepository customerOrderRepository;
+
+	@Autowired
+	private ProductRepository productRepository;
+
+	@Autowired
+	private InvoiceService invoiceService;
 
 	@Transactional
 	public PlaceOrderResponse placeOrder(UUID customerId, Role customerRole, PlaceOrderRequest request) {
@@ -295,7 +292,6 @@ public class OrderService {
 
 	private record PreparedOrderItem(Product product, int quantity) {
 	}
-
 
 	//Exceptions
 

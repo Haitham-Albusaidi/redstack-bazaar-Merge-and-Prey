@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class AdminReportServiceTest {
 
@@ -35,7 +36,9 @@ class AdminReportServiceTest {
 	void setUp() {
 		orderItemRepository = mock(OrderItemRepository.class);
 		productRepository = mock(ProductRepository.class);
-		adminReportService = new AdminReportService(orderItemRepository, productRepository);
+		adminReportService = new AdminReportService();
+		setField(adminReportService, "orderItemRepository", orderItemRepository);
+		setField(adminReportService, "productRepository", productRepository);
 	}
 
 	// Verifies counted sales statuses include PAID, SHIPPED, DELIVERED and exclude PLACED, CANCELLED

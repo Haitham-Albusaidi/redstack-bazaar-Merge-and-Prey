@@ -1,13 +1,10 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
-import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
 
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.ApplicationEventPublisher;
 
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -16,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class InvoiceNumberGeneratorTest {
 
@@ -26,14 +24,9 @@ class InvoiceNumberGeneratorTest {
 		when(repository.nextInvoiceSequenceValue()).thenReturn(123L, 124L);
 
 		Clock fixedClock = Clock.fixed(Instant.parse("2026-12-08T08:00:00Z"), ZoneOffset.UTC);
-		InvoiceService invoiceService = new InvoiceService(
-				repository,
-				mock(CustomerOrderRepository.class),
-				mock(ApplicationEventPublisher.class),
-				Path.of("invoices"),
-				fixedClock,
-				new CategoryRuleRegistry()
-		);
+		InvoiceService invoiceService = new InvoiceService();
+		setField(invoiceService, "invoiceRepository", repository);
+		setField(invoiceService, "clock", fixedClock);
 
 		assertEquals("INV-2026-000123", invoiceService.nextInvoiceNumber());
 		assertEquals("INV-2026-000124", invoiceService.nextInvoiceNumber());

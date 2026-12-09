@@ -113,7 +113,7 @@ git checkout -b feature/12-haitham-barcode-decoder
 
 - Use **camelCase** for variables, fields, and methods, like `customerService`, `stockQuantity`, and `findCustomerById`. Use **PascalCase** for classes and interfaces, like `CustomerService`, and **UPPER_SNAKE_CASE** for constants and enum values, like `MAX_STOCK` and `PENDING`.
 - Use lowercase package names for new packages. Keep controllers, services, and repositories in their own packages. Controllers handle HTTP, services handle business logic, and repositories handle database access.
-- Use constructor injection for Spring dependencies. Keep request and response DTOs in the `dto` package.
+- Use private fields annotated with `@Autowired` for Spring dependencies. Keep request and response DTOs in the `dto` package.
 - Put tests under `src/test/java` in the same package as the code they cover. Use JDK 17 and run `mvn test` before asking for review.
 - Keep `.env`, passwords, and generated build files such as `target/` out of commits.
 

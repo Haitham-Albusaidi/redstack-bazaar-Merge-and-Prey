@@ -5,6 +5,7 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.UserResponse;
 import com.redstack_bazaar.Merge_and_Prey.Service.AuthService;
 import com.redstack_bazaar.Merge_and_Prey.security.AppUserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,12 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuthController {
 
-	private final AuthService authService;
-
-	// Injects the auth service
-	public AuthController(AuthService authService) {
-		this.authService = authService;
-	}
+	@Autowired
+	private AuthService authService;
 
 	// Creates a new customer or vendor account, vendors start PENDING
 	@PostMapping("/api/auth/signup")

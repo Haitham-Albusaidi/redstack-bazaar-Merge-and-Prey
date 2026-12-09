@@ -30,6 +30,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class OrderServiceTest {
 
@@ -46,7 +47,11 @@ class OrderServiceTest {
 		customerOrderRepository = mock(CustomerOrderRepository.class);
 		productRepository = mock(ProductRepository.class);
 		invoiceService = mock(InvoiceService.class);
-		orderService = new OrderService(appUserRepository, customerOrderRepository, productRepository, invoiceService);
+		orderService = new OrderService();
+		setField(orderService, "appUserRepository", appUserRepository);
+		setField(orderService, "customerOrderRepository", customerOrderRepository);
+		setField(orderService, "productRepository", productRepository);
+		setField(orderService, "invoiceService", invoiceService);
 	}
 
 	// Builds a sample product with a generated UUID and initial stock.
