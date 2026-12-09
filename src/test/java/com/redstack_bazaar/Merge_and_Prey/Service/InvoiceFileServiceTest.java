@@ -2,12 +2,16 @@ package com.redstack_bazaar.Merge_and_Prey.Service;
 
 import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.enums.AuthProvider;
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import com.redstack_bazaar.Merge_and_Prey.enums.Role;
+import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,6 +42,7 @@ class InvoiceFileServiceTest {
 	void writesAndRetriesInvoiceTextFileIdempotently() throws IOException {
 		InvoiceService invoiceService = new InvoiceService(
 				mock(InvoiceRepository.class),
+				mock(CustomerOrderRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				Clock.systemUTC(),
@@ -53,7 +58,7 @@ class InvoiceFileServiceTest {
 		);
 		CustomerOrder order = new CustomerOrder(customer);
 		List<InvoiceLineItem> lines = List.of(
-				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
+				new InvoiceLineItem("Wireless Mouse", Category.ELECTRONICS, 2, new BigDecimal("12.345"))
 		);
 		Invoice invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
@@ -83,6 +88,7 @@ class InvoiceFileServiceTest {
 	void rejectsPathTraversal() {
 		InvoiceService invoiceService = new InvoiceService(
 				mock(InvoiceRepository.class),
+				mock(CustomerOrderRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				Clock.systemUTC(),
@@ -96,6 +102,7 @@ class InvoiceFileServiceTest {
 	void mixedFurnitureAndElectronicsFileMatchesStoredTotals() throws IOException {
 		InvoiceService invoiceService = new InvoiceService(
 				mock(InvoiceRepository.class),
+				mock(CustomerOrderRepository.class),
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				Clock.systemUTC(),
@@ -111,8 +118,8 @@ class InvoiceFileServiceTest {
 		);
 		CustomerOrder order = new CustomerOrder(customer);
 		List<InvoiceLineItem> lines = List.of(
-				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
-				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
+				new InvoiceLineItem("Oak Desk", Category.FURNITURE, 2, new BigDecimal("45.000")),
+				new InvoiceLineItem("Wireless Mouse", Category.ELECTRONICS, 2, new BigDecimal("12.345"))
 		);
 		Invoice invoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)
@@ -134,33 +141,37 @@ class InvoiceFileServiceTest {
 	@Test
 	void generateInvoiceForOrderUsesCategoryRuleRegistryForMixedFurnitureAndElectronics() throws IOException {
 		InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
+		CustomerOrderRepository customerOrderRepository = mock(CustomerOrderRepository.class);
 		when(invoiceRepository.findByOrderId(any())).thenReturn(java.util.Optional.empty());
 		when(invoiceRepository.nextInvoiceSequenceValue()).thenReturn(124L);
 		when(invoiceRepository.saveAndFlush(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
 
 		InvoiceService invoiceService = new InvoiceService(
 				invoiceRepository,
+				customerOrderRepository,
 				mock(ApplicationEventPublisher.class),
 				tempDir,
 				Clock.systemUTC(),
 				new CategoryRuleRegistry()
 		);
+		java.util.UUID orderId = java.util.UUID.randomUUID();
 		CustomerOrder order = mock(CustomerOrder.class);
-		when(order.getId()).thenReturn(java.util.UUID.randomUUID());
+		when(order.getId()).thenReturn(orderId);
+		when(customerOrderRepository.findById(orderId)).thenReturn(java.util.Optional.of(order));
 
 		List<InvoiceLineItem> lines = List.of(
-				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
-				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
+				new InvoiceLineItem("Oak Desk", Category.FURNITURE, 2, new BigDecimal("45.000")),
+				new InvoiceLineItem("Wireless Mouse", Category.ELECTRONICS, 2, new BigDecimal("12.345"))
 		);
 
-		Invoice saved = invoiceService.generateInvoiceForOrder(order, lines);
+		InvoiceResponse saved = invoiceService.generateInvoiceForOrder(new GenerateInvoiceRequest(orderId, lines));
 		Path written = invoiceService.writeInvoiceFile(saved, lines);
 		String content = Files.readString(written);
 
-		assertEquals(new BigDecimal("114.690"), saved.getSubtotal());
-		assertEquals(new BigDecimal("5.494"), saved.getFees());
-		assertEquals(new BigDecimal("6.009"), saved.getVat());
-		assertEquals(new BigDecimal("126.193"), saved.getTotal());
+		assertEquals(new BigDecimal("114.690"), saved.subtotal());
+		assertEquals(new BigDecimal("5.494"), saved.fees());
+		assertEquals(new BigDecimal("6.009"), saved.vat());
+		assertEquals(new BigDecimal("126.193"), saved.total());
 		assertTrue(content.contains("Subtotal: 114.690 OMR"));
 		assertTrue(content.contains("Fees: 5.494 OMR"));
 		assertTrue(content.contains("VAT (5%): 6.009 OMR"));

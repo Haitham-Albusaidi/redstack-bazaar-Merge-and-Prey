@@ -1,6 +1,6 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
-import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -46,14 +46,14 @@ public class InvoiceController {
 		boolean isAdmin = hasAdminRole(authentication);
 		UUID requesterId = extractCustomerId(authentication);
 
-		Invoice invoice = invoiceService.getAuthorizedInvoice(id, requesterId, isAdmin);
-		Path resolvedPath = invoiceService.resolveSafePath(invoice.getFilePath());
+		InvoiceResponse invoice = invoiceService.getAuthorizedInvoice(id, requesterId, isAdmin);
+		Path resolvedPath = invoiceService.resolveSafePath(invoice.filePath());
 
 		if (!Files.exists(resolvedPath) || !Files.isRegularFile(resolvedPath)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice file not found");
 		}
 
-		String downloadFilename = invoice.getInvoiceNumber() + ".txt";
+		String downloadFilename = invoice.invoiceNumber() + ".txt";
 		ContentDisposition disposition = ContentDisposition.attachment()
 				.filename(downloadFilename, StandardCharsets.UTF_8)
 				.build();

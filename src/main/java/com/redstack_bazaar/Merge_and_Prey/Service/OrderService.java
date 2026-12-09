@@ -1,7 +1,9 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceReferenceResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderItemRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderLineResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderResponse;
@@ -9,7 +11,6 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
-import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Entities.OrderItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Product;
 import com.redstack_bazaar.Merge_and_Prey.enums.OrderStatus;
@@ -85,14 +86,15 @@ public class OrderService {
 			product.setStock(product.getStock() - quantity);
 			productRepository.save(product);
 
-			invoiceLines.add(new InvoiceLineItem(product.getName(),product.getCategory().name(), quantity, unitPrice));
+			invoiceLines.add(new InvoiceLineItem(product.getName(), product.getCategory(), quantity, unitPrice));
 		}
 
 		CustomerOrder savedOrder = customerOrderRepository.saveAndFlush(order);
-		Invoice invoice = invoiceService.generateInvoiceForOrder(savedOrder, invoiceLines);
+		InvoiceResponse invoice = invoiceService.generateInvoiceForOrder(
+				new GenerateInvoiceRequest(savedOrder.getId(), invoiceLines));
 
 		OrderResponse orderResponse = createOrderResponse(savedOrder, savedOrder.getItems());
-		InvoiceReferenceResponse invoiceResponse = new InvoiceReferenceResponse(invoice.getId(), invoice.getInvoiceNumber());
+		InvoiceReferenceResponse invoiceResponse = new InvoiceReferenceResponse(invoice.id(), invoice.invoiceNumber());
 		return new PlaceOrderResponse(orderResponse, invoiceResponse);
 	}
 

@@ -2,6 +2,7 @@ package com.redstack_bazaar.Merge_and_Prey.Service;
 
 import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
 
+import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,6 +28,7 @@ class InvoiceNumberGeneratorTest {
 		Clock fixedClock = Clock.fixed(Instant.parse("2026-12-08T08:00:00Z"), ZoneOffset.UTC);
 		InvoiceService invoiceService = new InvoiceService(
 				repository,
+				mock(CustomerOrderRepository.class),
 				mock(ApplicationEventPublisher.class),
 				Path.of("invoices"),
 				fixedClock,

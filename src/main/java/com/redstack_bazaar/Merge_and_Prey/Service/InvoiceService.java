@@ -1,10 +1,11 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
-import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +31,6 @@ import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,6 +58,7 @@ public class InvoiceService {
 	private static final String INVOICES_PREFIX = "invoices/";
 
 	private final InvoiceRepository invoiceRepository;
+	private final CustomerOrderRepository customerOrderRepository;
 	private final ApplicationEventPublisher eventPublisher;
 	private final Path invoicesRoot;
 	private final Clock clock;
@@ -67,20 +68,23 @@ public class InvoiceService {
 	@Autowired
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
+			CustomerOrderRepository customerOrderRepository,
 			ApplicationEventPublisher eventPublisher,
 			CategoryRuleRegistry categoryRuleRegistry,
 			@Value("${app.invoices.dir:invoices}") String invoicesDir) {
-		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC(), categoryRuleRegistry);
+		this(invoiceRepository, customerOrderRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC(), categoryRuleRegistry);
 	}
 
 	// Creates the service with injectable root path and clock for unit tests
 	public InvoiceService(
 			InvoiceRepository invoiceRepository,
+			CustomerOrderRepository customerOrderRepository,
 			ApplicationEventPublisher eventPublisher,
 			Path invoicesRoot,
 			Clock clock,
 			CategoryRuleRegistry categoryRuleRegistry) {
 		this.invoiceRepository = invoiceRepository;
+		this.customerOrderRepository = customerOrderRepository;
 		this.eventPublisher = eventPublisher;
 		this.invoicesRoot = invoicesRoot.toAbsolutePath().normalize();
 		this.clock = clock;
@@ -89,29 +93,33 @@ public class InvoiceService {
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output
 	@Transactional
-	public Invoice generateInvoiceForOrder(CustomerOrder order, List<InvoiceLineItem> lines) {
-		Objects.requireNonNull(order, "order must not be null");
-		Optional<Invoice> existing = invoiceRepository.findByOrderId(order.getId());
+	public InvoiceResponse generateInvoiceForOrder(GenerateInvoiceRequest request) {
+		Objects.requireNonNull(request, "request must not be null");
+		Optional<Invoice> existing = invoiceRepository.findByOrderId(request.orderId());
 		if (existing.isPresent()) {
-			return existing.get();
+			return InvoiceResponse.from(existing.get());
 		}
+
+		CustomerOrder order = customerOrderRepository.findById(request.orderId())
+				.orElseThrow(() -> new OrderService.OrderNotFoundException(request.orderId()));
 
 		String invoiceNumber = nextInvoiceNumber();
 		Invoice invoice = builder(categoryRuleRegistry)
 				.order(order)
 				.invoiceNumber(invoiceNumber)
 				.filePath(INVOICES_PREFIX + invoiceNumber + ".txt")
-				.addLines(lines)
+				.addLines(request.lines())
 				.build();
 
 		Invoice saved = invoiceRepository.saveAndFlush(invoice);
-		eventPublisher.publishEvent(new InvoiceCreatedEvent(saved, List.copyOf(lines)));
-		return saved;
+		InvoiceResponse response = InvoiceResponse.from(saved);
+		eventPublisher.publishEvent(new InvoiceCreatedEvent(response, request.lines()));
+		return response;
 	}
 
 	// Loads an invoice and verifies customer ownership or admin access before file resolution
 	@Transactional(readOnly = true)
-	public Invoice getAuthorizedInvoice(UUID invoiceId, UUID requesterId, boolean isAdmin) {
+	public InvoiceResponse getAuthorizedInvoice(UUID invoiceId, UUID requesterId, boolean isAdmin) {
 		Invoice invoice = invoiceRepository.findById(invoiceId)
 				.orElseThrow(() -> new InvoiceNotFoundException(invoiceId));
 
@@ -121,7 +129,7 @@ public class InvoiceService {
 		if (!isAdmin && (requesterId == null || !requesterId.equals(ownerId))) {
 			throw new AccessDeniedException("You do not have permission to access this invoice");
 		}
-		return invoice;
+		return InvoiceResponse.from(invoice);
 	}
 
 	// Allocates the next invoice number from the Oracle sequence in INV-YYYY-XXXXXX format
@@ -148,7 +156,12 @@ public class InvoiceService {
 
 	// Safely writes or retries writing the invoice text file from committed data
 	public Path writeInvoiceFile(Invoice invoice, List<InvoiceLineItem> lines) {
-		Path targetPath = resolveSafePath(invoice.getFilePath());
+		return writeInvoiceFile(InvoiceResponse.from(invoice), lines);
+	}
+
+	// Safely writes or retries writing the invoice text file from a committed invoice DTO
+	public Path writeInvoiceFile(InvoiceResponse invoice, List<InvoiceLineItem> lines) {
+		Path targetPath = resolveSafePath(invoice.filePath());
 		try {
 			Files.createDirectories(targetPath.getParent());
 			Path tempFile = Files.createTempFile(targetPath.getParent(), "invoice-", ".tmp");
@@ -178,15 +191,16 @@ public class InvoiceService {
 
 	// Formats the plain-text invoice body with line items and 3-decimal OMR totals
 	public String renderInvoiceText(Invoice invoice, List<InvoiceLineItem> lines) {
-		UUID orderId = invoice.getOrder() != null ? invoice.getOrder().getId() : null;
-		UUID customerId = invoice.getOrder() != null && invoice.getOrder().getCustomer() != null
-				? invoice.getOrder().getCustomer().getId()
-				: null;
+		return renderInvoiceText(InvoiceResponse.from(invoice), lines);
+	}
+
+	// Formats the plain-text invoice body from an InvoiceResponse DTO with 3-decimal OMR totals
+	public String renderInvoiceText(InvoiceResponse invoice, List<InvoiceLineItem> lines) {
 		StringBuilder sb = new StringBuilder();
-		sb.append("Invoice Number: ").append(invoice.getInvoiceNumber()).append('\n');
-		sb.append("Order ID: ").append(orderId).append('\n');
-		sb.append("Customer ID: ").append(customerId).append('\n');
-		sb.append("Issued At: ").append(invoice.getIssuedAt()).append('\n');
+		sb.append("Invoice Number: ").append(invoice.invoiceNumber()).append('\n');
+		sb.append("Order ID: ").append(invoice.orderId()).append('\n');
+		sb.append("Customer ID: ").append(invoice.customerId()).append('\n');
+		sb.append("Issued At: ").append(invoice.issuedAt()).append('\n');
 		sb.append('\n');
 		sb.append("Items:\n");
 		for (InvoiceLineItem line : lines) {
@@ -194,17 +208,17 @@ public class InvoiceService {
 			BigDecimal lineTotal = roundOmr(line.lineTotal());
 			sb.append("- ")
 					.append(line.itemName())
-					.append(" [").append(line.category()).append("]")
+					.append(" [").append(line.category().name()).append("]")
 					.append(" x ").append(line.quantity())
 					.append(" @ ").append(unitPrice.toPlainString()).append(" OMR")
 					.append(" = ").append(lineTotal.toPlainString()).append(" OMR")
 					.append('\n');
 		}
 		sb.append('\n');
-		sb.append("Subtotal: ").append(roundOmr(invoice.getSubtotal()).toPlainString()).append(" OMR\n");
-		sb.append("Fees: ").append(roundOmr(invoice.getFees()).toPlainString()).append(" OMR\n");
-		sb.append("VAT (5%): ").append(roundOmr(invoice.getVat()).toPlainString()).append(" OMR\n");
-		sb.append("Total: ").append(roundOmr(invoice.getTotal()).toPlainString()).append(" OMR\n");
+		sb.append("Subtotal: ").append(roundOmr(invoice.subtotal()).toPlainString()).append(" OMR\n");
+		sb.append("Fees: ").append(roundOmr(invoice.fees()).toPlainString()).append(" OMR\n");
+		sb.append("VAT (5%): ").append(roundOmr(invoice.vat()).toPlainString()).append(" OMR\n");
+		sb.append("Total: ").append(roundOmr(invoice.total()).toPlainString()).append(" OMR\n");
 		return sb.toString();
 	}
 
@@ -226,10 +240,7 @@ public class InvoiceService {
 	// Builds a CategoryFeeCalculator backed by CategoryRuleRegistry
 	public static CategoryFeeCalculator feeCalculator(CategoryRuleRegistry categoryRuleRegistry) {
 		Objects.requireNonNull(categoryRuleRegistry, "categoryRuleRegistry must not be null");
-		return line -> {
-			Category category = Category.valueOf(line.category().trim().toUpperCase(Locale.ROOT));
-			return categoryRuleRegistry.getRule(category).extraFee(line.lineTotal());
-		};
+		return line -> categoryRuleRegistry.getRule(line.category()).extraFee(line.lineTotal());
 	}
 
 	// Queries the Oracle sequence for the next invoice sequence value
@@ -359,7 +370,7 @@ public class InvoiceService {
 	 * Domain event published when an invoice is persisted and ready for post-commit file output.
 	 */
 	public record InvoiceCreatedEvent(
-			Invoice invoice,
+			InvoiceResponse invoice,
 			List<InvoiceLineItem> lines
 	) {
 	}

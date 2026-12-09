@@ -1,5 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
+import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderItemRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderRequest;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
@@ -128,13 +130,13 @@ class OrderCheckoutRollbackTest {
 
 		// Run the real invoice saveAndFlush, capture its IDs, then fail before checkout commits.
 		doAnswer(invocation -> {
-			Invoice createdInvoice = (Invoice) invocation.callRealMethod();
-			CustomerOrder savedOrder = invocation.getArgument(0);
-			orderId.set(savedOrder.getId());
-			invoiceId.set(createdInvoice.getId());
-			invoiceFilePath.set(createdInvoice.getFilePath());
+			InvoiceResponse createdInvoice = (InvoiceResponse) invocation.callRealMethod();
+			GenerateInvoiceRequest invoiceRequest = invocation.getArgument(0);
+			orderId.set(invoiceRequest.orderId());
+			invoiceId.set(createdInvoice.id());
+			invoiceFilePath.set(createdInvoice.filePath());
 			throw new IllegalStateException("Injected failure after invoice insert");
-		}).when(invoiceService).generateInvoiceForOrder(any(CustomerOrder.class), anyList());
+		}).when(invoiceService).generateInvoiceForOrder(any(GenerateInvoiceRequest.class));
 
 		PlaceOrderRequest request = new PlaceOrderRequest(List.of(new OrderItemRequest(productId, 2)));
 

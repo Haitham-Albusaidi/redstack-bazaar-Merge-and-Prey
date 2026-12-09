@@ -1,5 +1,6 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Product;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -86,6 +88,9 @@ class DemoDataSeederTest {
 		when(customerOrderRepository.count()).thenAnswer(inv -> (long) orderTable.size());
 		when(customerOrderRepository.saveAndFlush(any(CustomerOrder.class))).thenAnswer(inv -> {
 			CustomerOrder order = inv.getArgument(0);
+			if (order.getId() == null) {
+				ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
+			}
 			orderTable.add(order);
 			return order;
 		});
@@ -120,7 +125,7 @@ class DemoDataSeederTest {
 		perCategory.values().forEach(count -> assertEquals(5L, count));
 
 		verify(customerOrderRepository, times(2)).saveAndFlush(any(CustomerOrder.class));
-		verify(invoiceService, times(2)).generateInvoiceForOrder(any(), anyList());
+		verify(invoiceService, times(2)).generateInvoiceForOrder(any(GenerateInvoiceRequest.class));
 
 		ArgumentCaptor<ScanRecord> scans = ArgumentCaptor.forClass(ScanRecord.class);
 		verify(scanRecordRepository, times(4)).save(scans.capture());

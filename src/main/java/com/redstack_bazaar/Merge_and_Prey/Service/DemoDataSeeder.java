@@ -1,5 +1,6 @@
 package com.redstack_bazaar.Merge_and_Prey.Service;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.GenerateInvoiceRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceLineItem;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
@@ -242,10 +243,10 @@ public class DemoDataSeeder {
 			Product product = byName.get(names[i]);
 			order.addItem(new OrderItem(quantities[i], product.getPrice(), product));
 			product.setStock(product.getStock() - quantities[i]);
-			lines.add(new InvoiceLineItem(product.getName(), product.getCategory().name(), quantities[i], product.getPrice()));
+			lines.add(new InvoiceLineItem(product.getName(), product.getCategory(), quantities[i], product.getPrice()));
 		}
 		CustomerOrder saved = customerOrderRepository.saveAndFlush(order);
-		invoiceService.generateInvoiceForOrder(saved, lines);
+		invoiceService.generateInvoiceForOrder(new GenerateInvoiceRequest(saved.getId(), lines));
 		log.info("Created demo order {} with {} items", saved.getId(), lines.size());
 		return saved;
 	}
