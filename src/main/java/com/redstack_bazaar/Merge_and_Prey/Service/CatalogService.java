@@ -19,11 +19,26 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.redstack_bazaar.Merge_and_Prey.DTO.ProductPageResponse;
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import java.math.BigDecimal;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @Transactional
 public class CatalogService {
+    private static final int DEFAULT_PAGE = 0;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final Set<String> PUBLIC_SORT_FIELDS = Set.of("price", "name");
+
     private final ProductRepository products;
     private final VendorProfileRepository vendors;
     private final AppUserRepository users;
@@ -46,6 +61,115 @@ public class CatalogService {
         return toResponse(findProduct(id));
     }
 
+    @Transactional(readOnly = true)
+    public ProductPageResponse searchPublicProducts(
+            Category category,
+            String q,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Integer requestedPage,
+            Integer requestedSize,
+            String requestedSort
+    ) {
+        if (minPrice != null && minPrice.signum() < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "minPrice must be nonnegative"
+            );
+        }
+
+        if (maxPrice != null && maxPrice.signum() < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "maxPrice must be nonnegative"
+            );
+        }
+
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "minPrice must be less than or equal to maxPrice"
+            );
+        }
+
+        int page = requestedPage == null ? DEFAULT_PAGE : requestedPage;
+        int size = requestedSize == null ? DEFAULT_PAGE_SIZE : requestedSize;
+
+        if (page < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "page must be zero or greater"
+            );
+        }
+
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "size must be between 1 and " + MAX_PAGE_SIZE
+            );
+        }
+
+        Sort sort = parsePublicSort(requestedSort);
+        Pageable pageable = PageRequest.of(page, size, sort);
+
+        String normalizedQuery = q == null ? null : q.trim().toLowerCase(Locale.ROOT);
+        if (normalizedQuery != null && normalizedQuery.isEmpty()) {
+            normalizedQuery = null;
+        }
+
+        String pattern = normalizedQuery == null
+                ? null
+                : "%" + normalizedQuery + "%";
+
+        Page<ProductResponse> results = products.searchPublicProducts(
+                        category,
+                        normalizedQuery,
+                        pattern,
+                        minPrice,
+                        maxPrice,
+                        pageable
+                )
+                .map(this::toResponse);
+
+        return ProductPageResponse.from(results);
+    }
+
+    private Sort parsePublicSort(String requestedSort) {
+        if (requestedSort == null || requestedSort.isBlank()) {
+            return Sort.by(Sort.Order.asc("price"), Sort.Order.asc("id"));
+        }
+
+        String[] parts = requestedSort.split(",", -1);
+        if (parts.length > 2) {
+            throw invalidSort();
+        }
+
+        String field = parts[0].trim();
+        if (!PUBLIC_SORT_FIELDS.contains(field)) {
+            throw invalidSort();
+        }
+
+        Sort.Direction direction;
+        try {
+            direction = parts.length == 1 || parts[1].isBlank()
+                    ? Sort.Direction.ASC
+                    : Sort.Direction.fromString(parts[1].trim());
+        } catch (IllegalArgumentException exception) {
+            throw invalidSort();
+        }
+
+        return Sort.by(
+                new Sort.Order(direction, field),
+                new Sort.Order(direction, "id")
+        );
+    }
+
+    private ResponseStatusException invalidSort() {
+        return new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "sort must use an allowed field (price or name) and direction (asc or desc)"
+        );
+    }
     /** Creates a product for the authenticated vendor or for an admin-selected seller. */
     public ProductResponse create(ProductRequest request, Authentication authentication) {
         AppUser actor = currentUser(authentication);
