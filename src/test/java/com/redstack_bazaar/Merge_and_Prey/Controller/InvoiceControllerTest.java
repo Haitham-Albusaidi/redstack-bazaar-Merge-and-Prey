@@ -6,6 +6,7 @@ import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
 import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
+import com.redstack_bazaar.Merge_and_Prey.exception.GlobalExceptionHandler;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,7 +64,9 @@ class InvoiceControllerTest {
 				fixedClock,
 				new CategoryRuleRegistry()
 		));
-		mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(invoiceService)).build();
+		mockMvc = MockMvcBuilders.standaloneSetup(new InvoiceController(invoiceService))
+				.setControllerAdvice(new GlobalExceptionHandler())
+				.build();
 
 		ownerId = UUID.randomUUID();
 		invoiceId = UUID.randomUUID();

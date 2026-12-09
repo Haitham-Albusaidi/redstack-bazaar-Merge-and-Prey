@@ -1,0 +1,400 @@
+{
+  "info": {
+    "name": "RedStack Bazaar API checks",
+    "description": "Run against a local development database. Set baseUrl, username and password in a local Postman environment. Use an existing customer for the role and duplicate-signup checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{username}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{password}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Swagger UI",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/docs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "docs"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "Follow redirects to open Swagger UI."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "OpenAPI definition",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v3/api-docs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v3",
+            "api-docs"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Decode a barcode",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scanner/decode?input=abbcc",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "scanner",
+            "decode"
+          ],
+          "query": [
+            {
+              "key": "input",
+              "value": "abbcc"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid barcode uses shared 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scanner/decode?input=ABC",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "scanner",
+            "decode"
+          ],
+          "query": [
+            {
+              "key": "input",
+              "value": "ABC"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 400\", function () { pm.response.to.have.status(400); });",
+              "pm.test(\"Returns the shared error format\", function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"fieldErrors\");",
+              "    pm.expect(body.status).to.equal(400);",
+              "    pm.expect(body.message).to.be.a(\"string\");",
+              "    pm.expect(body.path).to.equal(\"/api/scanner/decode\");",
+              "    pm.expect(body.fieldErrors).to.be.an(\"object\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid signup returns field errors",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/signup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "signup"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"\",\n  \"email\": \"invalid\",\n  \"password\": \"short\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 400\", function () { pm.response.to.have.status(400); });",
+              "pm.test(\"Returns the shared error format\", function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"fieldErrors\");",
+              "    pm.expect(body.status).to.equal(400);",
+              "    pm.expect(body.message).to.be.a(\"string\");",
+              "    pm.expect(body.path).to.equal(\"/api/auth/signup\");",
+              "    pm.expect(body.fieldErrors).to.be.an(\"object\");",
+              "    pm.expect(body.fieldErrors).to.have.property(\"email\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous request returns 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Returns the shared error format\", function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"fieldErrors\");",
+              "    pm.expect(body.status).to.equal(401);",
+              "    pm.expect(body.message).to.be.a(\"string\");",
+              "    pm.expect(body.path).to.equal(\"/api/me\");",
+              "    pm.expect(body.fieldErrors).to.be.an(\"object\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check signed-in account",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer is denied access to reports",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/reports/low-stock",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "reports",
+            "low-stock"
+          ]
+        },
+        "description": "Use a local CUSTOMER account in the username and password environment variables."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Returns the shared error format\", function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"fieldErrors\");",
+              "    pm.expect(body.status).to.equal(403);",
+              "    pm.expect(body.message).to.be.a(\"string\");",
+              "    pm.expect(body.path).to.equal(\"/api/admin/reports/low-stock\");",
+              "    pm.expect(body.fieldErrors).to.be.an(\"object\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate signup returns 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/signup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "signup"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Duplicate email check\",\n  \"email\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Run after the signed-in account request succeeds with a locally registered account. This submits the same email to signup so the expected response is 409."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns 409\", function () { pm.response.to.have.status(409); });",
+              "pm.test(\"Returns the shared error format\", function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"fieldErrors\");",
+              "    pm.expect(body.status).to.equal(409);",
+              "    pm.expect(body.message).to.be.a(\"string\");",
+              "    pm.expect(body.path).to.equal(\"/api/auth/signup\");",
+              "    pm.expect(body.fieldErrors).to.be.an(\"object\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

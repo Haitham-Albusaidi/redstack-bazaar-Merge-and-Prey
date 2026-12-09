@@ -1,8 +1,10 @@
-# redstack-bazaar-Merge-and-Prey
+# RedStack Bazaar — Merge and Prey
 
 RedStack Bazaar is our marketplace API built with Spring Boot 4 and Oracle Database Free.
 
-## Setup
+[Local setup](#local-setup) · [API and sign-in](#api-and-sign-in) · [Testing and logs](#testing-and-logs) · [Team workflow](#team-workflow)
+
+## Local setup
 
 ### 1. Open the project
 
@@ -11,6 +13,15 @@ Clone the repo and open `pom.xml` in IntelliJ as a Maven project. Set the Projec
 ### 2. Create your `.env` file
 
 Copy the `.env` template from our team Slack channel into a file named `.env` next to `pom.xml`. Keep `APP_USER=bazaar` and fill in your own local passwords for `APP_USER_PASSWORD` and `ORACLE_PASSWORD`. Git ignores `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `DB_URL` | Oracle JDBC URL, for example `jdbc:oracle:thin:@localhost:1521/FREEPDB1`. |
+| `APP_USER`, `APP_USER_PASSWORD` | Database credentials used by the API. |
+| `ORACLE_PASSWORD` | Oracle container administrator password. |
+| `SEED_DEMO_DATA` | Enables demo seeding. Set it to `false` to disable seeding. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Credentials for the administrator created by the seeder. |
+| `DEMO_PASSWORD` | Password used for seeded demo accounts. |
 
 ### 3. Start Oracle
 
@@ -33,13 +44,59 @@ mvn spring-boot:run
 
 The app runs on [localhost:8080](http://localhost:8080). Check the console for `Started MergeAndPreyApplication` to confirm startup.
 
-### 5. Run the tests
-
-Keep Oracle running, then run `mvn test` or run the tests from IntelliJ.
-
 When you're done, stop the app and run `docker compose down`. Your local Oracle data stays in the Docker volume.
 
-## Team rules
+## API and sign-in
+
+Open [Swagger UI](http://localhost:8080/docs) or the [OpenAPI JSON](http://localhost:8080/v3/api-docs) without signing in.
+
+1. Sign up at `POST /api/auth/signup` or use a seeded account.
+2. For protected routes, select **Basic Auth** and use the account email as the username.
+3. Call `GET /api/me` to verify your credentials and role.
+
+### Endpoints
+
+| Area | Routes |
+|---|---|
+| Accounts | `POST /api/auth/signup`, `GET /api/me` |
+| Products | `POST /api/products`, `GET /api/products/{id}`, `PUT /api/products/{id}`, `DELETE /api/products/{id}` |
+| Orders | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/{orderId}` |
+| Invoices | `GET /api/invoices/{id}/download` |
+| Barcode decoder | `GET /api/scanner/decode?input=abbcc` |
+| Inventory scans | `POST /api/inventory/scans`, `GET /api/inventory/scans`, `GET /api/inventory/scans/{scanId}`, `PATCH /api/inventory/scans/{scanId}`, `DELETE /api/inventory/scans` |
+| Administration | `PATCH /api/admin/users/{id}/role`, `PATCH /api/admin/vendors/{id}/status` |
+| Reports | `GET /api/admin/reports/top-products`, `GET /api/admin/reports/revenue-by-vendor`, `GET /api/admin/reports/revenue-by-category`, `GET /api/admin/reports/low-stock` |
+
+### Error responses
+
+API errors contain `status`, `message`, `path`, and `fieldErrors`. Request validation adds messages under the affected field names.
+
+```json
+{
+  "status": 401,
+  "message": "Login required",
+  "path": "/api/me",
+  "fieldErrors": {}
+}
+```
+
+## Testing and logs
+
+### Maven
+
+Keep Oracle running, then run `mvn test` from the project root or run the tests from IntelliJ.
+
+### Postman
+
+1. Import the [Postman collection](postman/redstack-bazaar.postman_collection.json).
+2. Set `baseUrl` to `http://localhost:8080`. Set `username` and `password` to an existing **customer** account in your local Postman environment.
+3. Run **Check signed-in account** before the duplicate signup check. The collection also checks Swagger, barcode decoding, and the response format for `400`, `401`, `403`, and `409`.
+
+### Logs
+
+Logback writes to the console and to `logs/merge-and-prey.log`. The file rolls daily, with up to seven days of history.
+
+## Team workflow
 
 ### Branches and tickets
 
@@ -48,7 +105,7 @@ When you're done, stop the app and run `docker compose down`. Your local Oracle 
 
 ```powershell
 git checkout main
-git pull 
+git pull --ff-only
 git checkout -b feature/12-haitham-barcode-decoder
 ```
 
@@ -62,7 +119,7 @@ git checkout -b feature/12-haitham-barcode-decoder
 
 Workflow and Java conventions adapted from the [RedStack training repo](https://github.com/CodelineAtyab/RedStackExperimentProject).
 
-## How to make a good PR
+### Pull requests
 
 1. **Use your ticket branch.** Open the PR from `feature/<ticket-id>-<ticket-name>` into `main`.
 2. **Keep the PR focused.** Open one PR per issue or small piece of work. Check **Files changed** for unrelated edits, `.env`, or generated files before asking for review.
