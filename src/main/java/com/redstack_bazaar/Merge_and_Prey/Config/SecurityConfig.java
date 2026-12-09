@@ -58,6 +58,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.HEAD, "/", "/index.html", "/storefront.css", "/storefront.js").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/scanner/decode").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/signup").permitAll()
+						.requestMatchers("/api/products/mine").hasRole("VENDOR")
 						.requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**").permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated()

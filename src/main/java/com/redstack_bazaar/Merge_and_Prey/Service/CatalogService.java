@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 
 import java.math.RoundingMode;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -64,6 +65,17 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public ProductResponse get(UUID id) {
         return toResponse(findProduct(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getVendorProducts(Authentication authentication) {
+        AppUser vendor = currentUser(authentication);
+        if (vendor.getRole() != Role.VENDOR) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return products.findAllByVendor_User_IdOrderByNameAscIdAsc(vendor.getId()).stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)

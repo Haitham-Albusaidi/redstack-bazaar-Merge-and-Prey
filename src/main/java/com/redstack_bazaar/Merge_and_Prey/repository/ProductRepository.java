@@ -20,6 +20,8 @@ import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
+    List<Product> findAllByVendor_User_IdOrderByNameAscIdAsc(UUID userId);
+
     @Query(
             value = """
                 SELECT p

@@ -24,13 +24,17 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -69,6 +73,38 @@ class AdminControllerTest {
 	private String basic(String email, String password) {
 		String token = Base64.getEncoder().encodeToString((email + ":" + password).getBytes(StandardCharsets.UTF_8));
 		return "Basic " + token;
+	}
+
+	@Test
+	void adminCanListAccountsAndVendorShops() throws Exception {
+		when(adminService.getUsers()).thenReturn(List.of(new UserResponse(targetId, "Sara", "sara@redstack.om", Role.CUSTOMER, null)));
+		when(adminService.getVendors()).thenReturn(List.of(new VendorResponse(targetId, "Sara's shop", VendorStatus.PENDING, adminId, "sara@redstack.om")));
+		String admin = basic("admin@redstack.om", "admin-pass");
+
+		mockMvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(targetId.toString()));
+		mockMvc.perform(get("/api/admin/vendors").header(HttpHeaders.AUTHORIZATION, admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].shopName").value("Sara's shop"));
+		mockMvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, basic("sara@redstack.om", "sara-pass")))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void accountDeletionIsAdminOnlyAndReturnsConflictForReferencedAccounts() throws Exception {
+		mockMvc.perform(delete("/api/admin/users/{id}", targetId)
+						.header(HttpHeaders.AUTHORIZATION, basic("sara@redstack.om", "sara-pass")))
+				.andExpect(status().isForbidden());
+		verify(adminService, never()).deleteAccount(any());
+
+		String admin = basic("admin@redstack.om", "admin-pass");
+		mockMvc.perform(delete("/api/admin/users/{id}", targetId).header(HttpHeaders.AUTHORIZATION, admin))
+				.andExpect(status().isNoContent());
+		doThrow(new AdminService.AccountInUseException(new IllegalStateException()))
+				.when(adminService).deleteAccount(targetId);
+		mockMvc.perform(delete("/api/admin/users/{id}", targetId).header(HttpHeaders.AUTHORIZATION, admin))
+				.andExpect(status().isConflict());
 	}
 
 	@Test

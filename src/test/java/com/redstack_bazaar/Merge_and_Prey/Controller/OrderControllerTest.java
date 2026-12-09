@@ -1,6 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.Config.SecurityConfig;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderLookupResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderResponse;
 import com.redstack_bazaar.Merge_and_Prey.Entities.AppUser;
 import com.redstack_bazaar.Merge_and_Prey.Service.OrderService;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,6 +60,26 @@ class OrderControllerTest {
 		AppUser user = new AppUser("Test User", email, passwordEncoder.encode("secret123"), role, AuthProvider.LOCAL, true);
 		user.setId(UUID.randomUUID());
 		when(userDetailsService.loadUserByUsername(email)).thenReturn(new AppUserPrincipal(user));
+	}
+
+	@Test
+	void orderLookupReturnsOnlyStatusMetadataToAuthorizedRoles() throws Exception {
+		UUID id = UUID.randomUUID();
+		mockUser("staff@redstack.om", Role.STAFF);
+		mockUser("customer@redstack.om", Role.CUSTOMER);
+		when(orderService.getUpdatableOrders(Role.STAFF))
+				.thenReturn(List.of(new OrderLookupResponse(id, OrderStatus.PLACED, LocalDateTime.of(2026, 12, 9, 10, 0), "Sara Ahmed")));
+
+		mockMvc.perform(get("/api/orders/updatable")
+						.header(HttpHeaders.AUTHORIZATION, basic("staff@redstack.om", "secret123")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(id.toString()))
+				.andExpect(jsonPath("$[0].status").value("PLACED"))
+				.andExpect(jsonPath("$[0].customerName").value("Sara Ahmed"))
+				.andExpect(jsonPath("$[0].items").doesNotExist());
+		mockMvc.perform(get("/api/orders/updatable")
+						.header(HttpHeaders.AUTHORIZATION, basic("customer@redstack.om", "secret123")))
+				.andExpect(status().isForbidden());
 	}
 
 	// Verifies staff can update an order status.

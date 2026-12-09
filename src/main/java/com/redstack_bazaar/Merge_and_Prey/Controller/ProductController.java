@@ -13,6 +13,7 @@ import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -45,6 +46,11 @@ public class ProductController {
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable UUID id, @RequestParam(required = false) String currency) {
         return catalogService.get(id, currency);
+    }
+
+    @GetMapping("/mine")
+    public List<ProductResponse> getVendorProducts(Authentication authentication) {
+        return catalogService.getVendorProducts(authentication);
     }
 
     /** Creates a product and returns 201 with its Location header. */

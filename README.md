@@ -50,11 +50,19 @@ When you're done, stop the app and run `docker compose down`. Your local Oracle 
 
 Start Oracle and the Spring Boot app using the local setup above, then open [the storefront](http://localhost:8080/). Spring serves the page and API from the same origin, so the page uses the API on whichever host and port served it.
 
-1. Sign in with a customer account. With demo seeding enabled, use `demo.customer@redstack.om` and the value of `DEMO_PASSWORD` from your local `.env`.
+1. Choose **Sign up** to create a customer account, or sign in with an existing one. With demo seeding enabled, use `demo.customer@redstack.om` and the value of `DEMO_PASSWORD` from your local `.env`. Vendor signup also asks for a shop name and creates the shop in **Pending** status.
 2. Add products to your basket and choose **Place order**.
 3. Select **Download invoice** in the order confirmation.
 
 The page verifies the account with `GET /api/me` and keeps the HTTP Basic credentials in page memory until sign-out or refresh.
+
+Select **Profile** while signed in as a customer to see account details and order history.
+
+Sign in as staff to open **Staff tools**. Search for a product and select it from the results, or choose **Scan stock** in the catalog. Search saved scans by barcode sequence or date, or choose an active order to update its status.
+
+Sign in as a vendor to open **Vendor tools**. Once your shop is approved, add, edit, or delete your products. **Orders for your shop** shows the items you sell in each order. If an admin just approved your shop, use **Refresh** in **Your products** to update your access.
+
+Sign in with an admin account to open **Administration**. Search and select users, vendor shops, and orders from the lists. Only customer and vendor accounts without dependent records can be deleted. Use **Orders** to record a payment or another valid status change. The sales reports count paid, shipped, and delivered orders.
 
 ## API and sign-in
 

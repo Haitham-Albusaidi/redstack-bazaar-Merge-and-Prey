@@ -11,6 +11,7 @@ import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.VendorProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -18,7 +19,11 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
@@ -44,6 +49,35 @@ class AdminServiceTest {
 		AppUser user = new AppUser("Sara", "sara@redstack.om", "hash", role, AuthProvider.LOCAL, true);
 		user.setId(id);
 		return user;
+	}
+
+	@Test
+	void deleteVendorRemovesShopBeforeAccountAndFlushesWithinTheTransaction() {
+		UUID userId = UUID.randomUUID();
+		AppUser user = user(userId, Role.VENDOR);
+		VendorProfile profile = new VendorProfile("Test shop", user);
+		when(appUserRepository.findByIdForDeletion(userId)).thenReturn(Optional.of(user));
+		when(vendorProfileRepository.findByUser_Id(userId)).thenReturn(Optional.of(profile));
+
+		adminService.deleteAccount(userId);
+
+		var order = inOrder(vendorProfileRepository, appUserRepository);
+		order.verify(vendorProfileRepository).delete(profile);
+		order.verify(appUserRepository).delete(user);
+		order.verify(appUserRepository).flush();
+	}
+
+	@Test
+	void deleteAccountRejectsAdministratorsAndReportsReferenceConflicts() {
+		AppUser admin = user(adminId, Role.ADMIN);
+		when(appUserRepository.findByIdForDeletion(adminId)).thenReturn(Optional.of(admin));
+		assertThrows(AdminService.InvalidAdminActionException.class, () -> adminService.deleteAccount(adminId));
+		verify(appUserRepository, never()).delete(admin);
+
+		UUID userId = UUID.randomUUID();
+		when(appUserRepository.findByIdForDeletion(userId)).thenReturn(Optional.of(user(userId, Role.CUSTOMER)));
+		doThrow(new DataIntegrityViolationException("Referenced user")).when(appUserRepository).flush();
+		assertThrows(AdminService.AccountInUseException.class, () -> adminService.deleteAccount(userId));
 	}
 
 	@Test
