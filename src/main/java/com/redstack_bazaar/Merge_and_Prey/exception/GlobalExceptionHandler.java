@@ -41,7 +41,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return error(HttpStatus.NOT_FOUND, exception.getMessage(), request);
     }
 
-    @ExceptionHandler({AuthService.EmailAlreadyUsedException.class, OrderService.InsufficientStockException.class})
+    @ExceptionHandler({AuthService.EmailAlreadyUsedException.class, OrderService.InsufficientStockException.class,
+            AdminService.AccountInUseException.class})
     public ResponseEntity<ApiErrorResponse> handleConflict(RuntimeException exception, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), request);
     }

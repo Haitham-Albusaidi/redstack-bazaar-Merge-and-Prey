@@ -1,6 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.ApiErrorResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderLookupResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderStatusUpdateRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderRequest;
@@ -47,6 +48,12 @@ public class OrderController {
 	public ResponseEntity<List<OrderResponse>> getOrders(
 			@AuthenticationPrincipal AppUserPrincipal principal) {
 		return ResponseEntity.ok(orderService.getOrders(principal.getId(), principal.getRole()));
+	}
+
+	@GetMapping("/updatable")
+	@PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
+	public List<OrderLookupResponse> getUpdatableOrders(@AuthenticationPrincipal AppUserPrincipal principal) {
+		return orderService.getUpdatableOrders(principal.getRole());
 	}
 
 	@GetMapping("/{orderId}")

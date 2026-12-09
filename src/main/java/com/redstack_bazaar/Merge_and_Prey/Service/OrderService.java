@@ -6,6 +6,7 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceReferenceResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.InvoiceResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderItemRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderLineResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderLookupResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderResponse;
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class OrderService {
@@ -44,6 +46,11 @@ public class OrderService {
 			OrderStatus.DELIVERED, EnumSet.noneOf(OrderStatus.class),
 			OrderStatus.CANCELLED, EnumSet.noneOf(OrderStatus.class)
 	);
+
+	private static final Set<OrderStatus> UPDATABLE_STATUSES = ALLOWED_STATUS_TRANSITIONS.entrySet().stream()
+			.filter(entry -> !entry.getValue().isEmpty())
+			.map(Map.Entry::getKey)
+			.collect(Collectors.toUnmodifiableSet());
 
 	@Autowired
 	private AppUserRepository appUserRepository;
@@ -136,6 +143,14 @@ public class OrderService {
 			throw new OrderNotFoundException(orderId);
 		}
 		return createOrderResponse(order, visibleItems);
+	}
+
+	@Transactional(readOnly = true)
+	public List<OrderLookupResponse> getUpdatableOrders(Role requesterRole) {
+		if (requesterRole != Role.STAFF && requesterRole != Role.ADMIN) {
+			throw new AccessDeniedException("Only staff or admins can look up orders for status updates");
+		}
+		return customerOrderRepository.findUpdatableOrders(UPDATABLE_STATUSES);
 	}
 
 	// Enforces allowed order status transitions under a row lock and restores stock once on cancellation.

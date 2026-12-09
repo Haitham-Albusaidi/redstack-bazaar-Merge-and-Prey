@@ -11,10 +11,15 @@ import com.redstack_bazaar.Merge_and_Prey.repository.VendorProfileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Admin actions: change a user's role and approve or block a vendor.
@@ -29,6 +34,39 @@ public class AdminService {
 
 	@Autowired
 	private VendorProfileRepository vendorProfileRepository;
+
+	@Transactional(readOnly = true)
+	public List<UserResponse> getUsers() {
+		Map<UUID, VendorStatus> shopStatuses = vendorProfileRepository.findAllByOrderByShopNameAscIdAsc().stream()
+				.collect(Collectors.toMap(profile -> profile.getUser().getId(), VendorProfile::getStatus));
+		return appUserRepository.findAll(Sort.by("fullName", "id")).stream()
+				.map(user -> new UserResponse(user.getId(), user.getFullName(), user.getEmail(), user.getRole(),
+						user.getRole() == Role.VENDOR ? shopStatuses.get(user.getId()) : null))
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<VendorResponse> getVendors() {
+		return vendorProfileRepository.findAllByOrderByShopNameAscIdAsc().stream()
+				.map(this::toVendorResponse)
+				.toList();
+	}
+
+	@Transactional
+	public void deleteAccount(UUID userId) {
+		AppUser user = appUserRepository.findByIdForDeletion(userId)
+				.orElseThrow(() -> new AuthService.UserNotFoundException(userId));
+		if (user.getRole() != Role.CUSTOMER && user.getRole() != Role.VENDOR) {
+			throw new InvalidAdminActionException("Only customer and vendor accounts can be deleted here");
+		}
+		try {
+			vendorProfileRepository.findByUser_Id(userId).ifPresent(vendorProfileRepository::delete);
+			appUserRepository.delete(user);
+			appUserRepository.flush();
+		} catch (DataIntegrityViolationException exception) {
+			throw new AccountInUseException(exception);
+		}
+	}
 
 	// Changes a user's role, an admin cannot change their own role so the store never loses its admin by mistake,
 	// and a user can only become a VENDOR if they already have a vendor shop to approve
@@ -65,9 +103,19 @@ public class AdminService {
 		profile.setStatus(newStatus);
 		log.info("Vendor {} status changed from {} to {}", vendorId, oldStatus, newStatus);
 
+		return toVendorResponse(profile);
+	}
+
+	private VendorResponse toVendorResponse(VendorProfile profile) {
 		AppUser owner = profile.getUser();
 		return new VendorResponse(profile.getId(), profile.getShopName(), profile.getStatus(),
 				owner.getId(), owner.getEmail());
+	}
+
+	public static class AccountInUseException extends RuntimeException {
+		public AccountInUseException(Throwable cause) {
+			super("This account cannot be deleted while orders, products, or other records reference it", cause);
+		}
 	}
 
 	/**

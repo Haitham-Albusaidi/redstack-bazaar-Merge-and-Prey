@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#edf1e9">
+    <title>RedStack Bazaar</title>
+    <link rel="stylesheet" href="/storefront.css">
+    <script src="/storefront.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#catalog">Skip to products</a>
+    <header class="site-header">
+        <div class="frame header-inner">
+            <a class="wordmark" href="/">RedStack <span>Bazaar</span></a>
+            <nav class="header-actions" aria-label="Storefront">
+                <a id="cart-link" class="cart-link" href="#cart" aria-label="Basket, 0 items">
+                    Basket <span id="basket-count" class="basket-badge" aria-hidden="true">0</span>
+                </a>
+                <a id="admin-link" class="role-entry" href="#admin-panel" hidden>Administration</a>
+                <a id="staff-link" class="role-entry" href="#staff-panel" hidden>Staff tools</a>
+                <a id="vendor-link" class="role-entry" href="#vendor-panel" hidden>Vendor tools</a>
+                <button id="profile-button" class="role-entry" type="button" hidden>Profile</button>
+                <button id="account-button" type="button">Sign in</button>
+                <button id="signup-button" type="button">Sign up</button>
+            </nav>
+        </div>
+    </header>
+    <main class="frame">
+        <section class="intro" id="storefront-intro" aria-labelledby="page-title">
+            <h1 id="page-title">The Bazaar</h1>
+            <p>Browse clothes, electronics, furniture, and toys, all in one place.</p>
+            <a class="intro-action" href="#catalog">Browse products</a>
+            <div class="intro-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        </section>
+        <section id="admin-panel" class="admin-panel workspace-panel" aria-labelledby="admin-title" hidden>
+            <div class="section-heading workspace-head">
+                <h2 id="admin-title" tabindex="-1">Administration</h2>
+                <p id="admin-account"></p>
+            </div>
+            <nav id="admin-navigation" class="workspace-nav" aria-label="Administration sections">
+                <button type="button" data-panel="reports" aria-pressed="true">Reports</button>
+                <button type="button" data-panel="users" aria-pressed="false">Users</button>
+                <button type="button" data-panel="vendors" aria-pressed="false">Vendor shops</button>
+                <button type="button" data-panel="orders" aria-pressed="false">Orders</button>
+                <button type="button" data-panel="scans" aria-pressed="false">Inventory scans</button>
+            </nav>
+            <div class="admin-layout">
+                <section id="admin-reports" aria-labelledby="reports-title">
+                    <h3 id="reports-title">Reports</h3>
+                    <form id="admin-report-form" class="report-controls">
+                        <label>Report
+                            <select name="report">
+                                <option value="top-products">Top-selling products</option>
+                                <option value="revenue-by-vendor">Revenue by vendor</option>
+                                <option value="revenue-by-category">Revenue by category</option>
+                                <option value="low-stock">Low-stock products</option>
+                            </select>
+                        </label>
+                        <button type="submit">Refresh</button>
+                    </form>
+                    <p id="admin-report-scope"></p>
+                    <label class="directory-filter">Search report
+                        <input id="admin-report-filter" type="search" placeholder="Search report results">
+                    </label>
+                    <p id="admin-report-status" role="status"></p>
+                    <table id="admin-report-table" hidden>
+                        <thead><tr><th id="admin-report-name" scope="col"></th><th id="admin-report-value" scope="col"></th></tr></thead>
+                        <tbody id="admin-report-rows"></tbody>
+                    </table>
+                </section>
+                <section id="admin-users" aria-labelledby="users-title" hidden>
+                    <h3 id="users-title">Customers and other accounts</h3>
+                    <label class="directory-filter">Filter users
+                        <input id="admin-user-filter" type="search" placeholder="Search by name, email, or role">
+                    </label>
+                    <p id="admin-user-list-status" role="status"></p>
+                    <form id="admin-role-form" class="management-grid">
+                        <div class="workspace-fields">
+                            <label>Users <select name="id" class="record-list" size="4" required></select></label>
+                            <p id="admin-user-meta" class="record-meta"></p>
+                        </div>
+                        <div class="workspace-fields management-edit">
+                            <label>New role
+                                <select name="role" required>
+                                    <option value="">Choose a role</option>
+                                    <option value="CUSTOMER">Customer</option>
+                                    <option value="VENDOR">Vendor</option>
+                                    <option value="STAFF">Staff</option>
+                                    <option value="ADMIN">Admin</option>
+                                </select>
+                            </label>
+                            <div class="admin-actions">
+                                <button type="submit">Update role</button>
+                                <button type="button" id="admin-delete-user" class="danger-button" disabled>Delete account</button>
+                            </div>
+                            <p id="admin-role-status" role="status"></p>
+                        </div>
+                    </form>
+                </section>
+                <section id="admin-vendors" aria-labelledby="vendor-title" hidden>
+                    <h3 id="vendor-title">Vendor shops</h3>
+                    <label class="directory-filter">Filter shops
+                        <input id="admin-vendor-filter" type="search" placeholder="Search by shop, email, or status">
+                    </label>
+                    <p id="admin-vendor-list-status" role="status"></p>
+                    <form id="admin-vendor-form" class="management-grid">
+                        <div class="workspace-fields">
+                            <label>Vendor shops <select name="id" class="record-list" size="4" required></select></label>
+                            <p id="admin-vendor-meta" class="record-meta"></p>
+                        </div>
+                        <div class="workspace-fields management-edit">
+                            <label>New shop status
+                                <select name="status" required>
+                                    <option value="">Choose a status</option>
+                                    <option value="PENDING">Pending</option>
+                                    <option value="APPROVED">Approved</option>
+                                    <option value="BLOCKED">Blocked</option>
+                                </select>
+                            </label>
+                            <div class="admin-actions">
+                                <button type="submit">Update shop status</button>
+                                <button type="button" id="admin-delete-vendor" class="danger-button" disabled>Delete vendor account</button>
+                            </div>
+                            <p id="admin-vendor-status" role="status"></p>
+                        </div>
+                    </form>
+                </section>
+                <section id="admin-orders" aria-labelledby="admin-orders-title" hidden>
+                    <h3 id="admin-orders-title">Orders</h3>
+                    <label class="directory-filter">Search orders
+                        <input id="admin-order-filter" type="search" placeholder="Search by product, date, or status">
+                    </label>
+                    <p id="admin-order-list-status" role="status"></p>
+                    <form id="admin-order-form" class="management-grid">
+                        <div class="workspace-fields">
+                            <label>Orders <select name="id" class="record-list" size="4" required></select></label>
+                            <p id="admin-order-meta" class="record-meta"></p>
+                        </div>
+                        <div class="workspace-fields management-edit">
+                            <label>New order status <select name="status" required></select></label>
+                            <button type="submit" disabled>Update order status</button>
+                            <p id="admin-order-status" role="status"></p>
+                        </div>
+                    </form>
+                </section>
+                <div id="admin-scans" hidden></div>
+            </div>
+        </section>
+        <section id="staff-panel" class="admin-panel workspace-panel" aria-labelledby="staff-title" hidden>
+            <div class="section-heading workspace-head">
+                <h2 id="staff-title" tabindex="-1">Staff tools</h2>
+                <p id="staff-account" class="record-meta"></p>
+            </div>
+            <nav class="workspace-nav" aria-label="Staff views">
+                <button type="button" data-view="orders" aria-controls="staff-orders-view" aria-pressed="true">Orders</button>
+                <button type="button" data-view="scans" aria-controls="staff-scans-view" aria-pressed="false">Inventory scans</button>
+            </nav>
+            <section id="staff-orders-view" class="workspace-view" data-role-view="orders" aria-labelledby="staff-order-title">
+                <div class="section-heading">
+                    <h3 id="staff-order-title">Active orders</h3>
+                    <button id="staff-refresh-orders" type="button">Refresh</button>
+                </div>
+                <form id="staff-order-form" class="workspace-columns">
+                    <div class="workspace-fields">
+                        <label>Search orders
+                            <input id="staff-order-filter" type="search" placeholder="Name, reference, date, or status">
+                        </label>
+                        <fieldset class="record-choices">
+                            <legend>Choose an order</legend>
+                            <div id="staff-order-list" class="record-choice-list"></div>
+                        </fieldset>
+                        <p id="staff-order-list-status" class="record-meta" role="status"></p>
+                    </div>
+                    <div class="workspace-fields order-work-area">
+                        <h4>Order actions</h4>
+                        <p id="staff-order-selection" class="record-meta">Select an order to see its status and actions.</p>
+                        <div id="staff-order-actions" class="admin-actions" hidden></div>
+                        <p id="staff-payment-hint" class="record-meta" hidden>Mark as paid only after payment has been received outside Bazaar.</p>
+                        <p id="staff-order-status" role="status" tabindex="-1"></p>
+                    </div>
+                </form>
+            </section>
+            <div id="staff-scans-view" class="workspace-view" data-role-view="scans" hidden>
+                <div id="inventory-workspace" class="workspace-columns inventory-workspace">
+                    <section aria-labelledby="staff-scan-title">
+                        <h3 id="staff-scan-title">Record an inventory scan</h3>
+                        <form id="staff-scan-form" class="workspace-fields scan-form">
+                            <label>Search products <input id="staff-product-filter" type="search" maxlength="120" placeholder="Search by product name"></label>
+                            <label>Products <select name="productId" class="record-list" size="4" required disabled></select></label>
+                            <p id="staff-product-list-status" class="record-meta" role="status"></p>
+                            <div id="staff-product-pagination" class="admin-actions" hidden>
+                                <button id="staff-product-previous" type="button">Previous</button>
+                                <button id="staff-product-next" type="button">Next</button>
+                            </div>
+                            <label>Barcode sequence <input name="sequence" pattern="[a-z_]+" aria-describedby="staff-sequence-hint" required></label>
+                            <p id="staff-sequence-hint" class="form-hint">The selected product receives the stock. The sequence determines how many units to add. Use lowercase letters and underscores.</p>
+                            <button id="staff-decode" class="workspace-button" type="button" disabled>Preview boxes</button>
+                            <dl id="staff-scan-preview" class="scan-preview" aria-live="polite" hidden>
+                                <div><dt>Decoded boxes</dt><dd id="staff-preview-boxes"></dd></div>
+                                <div><dt>Total units to add</dt><dd id="staff-preview-units"></dd></div>
+                            </dl>
+                            <div class="admin-actions">
+                                <button class="primary staff-action" type="submit" disabled>Record scan</button>
+                            </div>
+                            <p id="staff-scan-status" role="status"></p>
+                        </form>
+                    </section>
+                    <section class="staff-history workspace-fields" aria-labelledby="staff-history-title">
+                        <div class="section-heading">
+                            <h3 id="staff-history-title">Inventory scan history</h3>
+                            <button id="staff-refresh-scans" type="button">Refresh</button>
+                        </div>
+                        <label>Search scans <input id="staff-scan-filter" type="search" placeholder="Product, barcode, staff, or date"></label>
+                        <fieldset class="record-choices">
+                            <legend>Saved scans</legend>
+                            <div id="staff-scan-list" class="record-choice-list"></div>
+                        </fieldset>
+                        <p id="staff-history-status" role="status"></p>
+                        <dl id="staff-scan-details" class="scan-details" hidden></dl>
+                        <div id="admin-scan-controls" class="workspace-fields" hidden>
+                            <form id="admin-scan-edit" class="workspace-fields" hidden>
+                                <label>Correct saved sequence <input name="sequence" pattern="[a-z_]+" required></label>
+                                <button class="workspace-button" type="submit">Save correction</button>
+                            </form>
+                            <button id="admin-clear-scans" class="danger-button workspace-button" type="button">Clear scan history</button>
+                            <p id="admin-scan-status" role="status"></p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </section>
+        <section id="vendor-panel" class="admin-panel workspace-panel" aria-labelledby="vendor-tools-title" hidden>
+            <div class="section-heading workspace-head">
+                <h2 id="vendor-tools-title" tabindex="-1">Vendor tools</h2>
+                <p id="vendor-account" class="record-meta"></p>
+            </div>
+            <p id="vendor-approval" class="vendor-approval" role="status"></p>
+            <nav class="workspace-nav" aria-label="Vendor views">
+                <button type="button" data-view="products" aria-controls="vendor-products-view" aria-pressed="true">My Products</button>
+                <button type="button" data-view="orders" aria-controls="vendor-orders-view" aria-pressed="false">My Orders</button>
+            </nav>
+            <div class="vendor-layout">
+                <section id="vendor-products-view" class="workspace-view" data-role-view="products" aria-labelledby="vendor-products-title">
+                    <div class="section-heading">
+                        <h3 id="vendor-products-title">Your products</h3>
+                        <button id="vendor-refresh-products" type="button">Refresh</button>
+                    </div>
+                    <div class="management-grid">
+                        <div class="workspace-fields">
+                            <label class="directory-filter">Search your products
+                                <input id="vendor-product-filter" type="search" placeholder="Search by name or category">
+                            </label>
+                            <p id="vendor-product-list-status" class="record-meta" role="status"></p>
+                            <label class="directory-filter">Products
+                                <select id="vendor-product-list" class="record-list" size="4"><option value="">New product</option></select>
+                            </label>
+                        </div>
+                        <div class="management-edit">
+                            <form id="vendor-product-form">
+                                <fieldset class="vendor-fields">
+                                    <legend id="vendor-product-mode">New product</legend>
+                                    <label>Product name <input name="name" maxlength="120" required></label>
+                                    <label>Description <textarea name="description" maxlength="1000" rows="2"></textarea></label>
+                                    <div class="vendor-price-stock">
+                                        <label>Price (OMR) <input name="price" type="number" min="0.001" step="0.001" required></label>
+                                        <label>Stock <input name="stock" type="number" min="0" max="2147483647" step="1" required></label>
+                                    </div>
+                                    <label>Category
+                                        <select name="category" required>
+                                            <option value="">Choose a category</option>
+                                            <option value="CLOTHES">Clothes</option>
+                                            <option value="ELECTRONICS">Electronics</option>
+                                            <option value="FURNITURE">Furniture</option>
+                                            <option value="TOYS">Toys</option>
+                                        </select>
+                                    </label>
+                                    <label data-vendor-category="CLOTHES" hidden>Size
+                                        <select name="size" disabled>
+                                            <option value="">Choose a size</option>
+                                            <option>XS</option><option>S</option><option>M</option>
+                                            <option>L</option><option>XL</option><option>XXL</option>
+                                        </select>
+                                    </label>
+                                    <label data-vendor-category="ELECTRONICS" hidden>Warranty (months)
+                                        <input name="warrantyMonths" type="number" min="1" max="2147483647" step="1" disabled>
+                                    </label>
+                                    <label data-vendor-category="FURNITURE" hidden>Material
+                                        <input name="material" maxlength="255" disabled>
+                                    </label>
+                                    <label data-vendor-category="TOYS" hidden>Minimum age (years)
+                                        <input name="minAge" type="number" min="0" max="18" step="1" disabled>
+                                    </label>
+                                    <div class="admin-actions">
+                                        <button type="submit" class="primary staff-action" id="vendor-save-product">Add product</button>
+                                        <button type="button" class="danger-button" id="vendor-delete-product" hidden>Delete product</button>
+                                    </div>
+                                </fieldset>
+                            </form>
+                            <p id="vendor-product-status" role="status"></p>
+                        </div>
+                    </div>
+                </section>
+                <section id="vendor-orders-view" class="workspace-view" data-role-view="orders" aria-labelledby="vendor-orders-title" hidden>
+                    <div class="section-heading">
+                        <h3 id="vendor-orders-title">Orders for your shop</h3>
+                        <button id="vendor-refresh-orders" type="button">Refresh</button>
+                    </div>
+                    <p class="record-meta workspace-note">You see the items sold by your shop. Staff update order statuses.</p>
+                    <div class="management-grid">
+                        <div class="workspace-fields">
+                            <label class="directory-filter">Search your orders
+                                <input id="vendor-order-filter" type="search" placeholder="Search by product, date, or status">
+                            </label>
+                            <p id="vendor-order-status" class="record-meta" role="status"></p>
+                            <label class="directory-filter">Orders
+                                <select id="vendor-order-list" class="record-list" size="4" disabled></select>
+                            </label>
+                        </div>
+                        <div id="vendor-order-details" class="vendor-order-details management-edit" hidden>
+                            <p id="vendor-order-summary"></p>
+                            <ul id="vendor-order-items" class="profile-orders" aria-label="Your products in this order"></ul>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </section>
+        <div class="shop" id="shop">
+            <section id="catalog" tabindex="-1" class="catalog-card" aria-labelledby="catalog-title">
+                <div class="section-heading catalog-heading">
+                    <h2 id="catalog-title">Shop products</h2>
+                    <p id="results-count"></p>
+                </div>
+                <form id="filters" class="filters" role="search">
+                    <div class="search">
+                        <label for="catalog-query">Search products</label>
+                        <div class="search-field">
+                            <input id="catalog-query" name="q" type="search" maxlength="120" placeholder="Search by name">
+                            <button type="submit">Search</button>
+                        </div>
+                    </div>
+                    <label>Category
+                        <select name="category">
+                            <option value="">All categories</option>
+                            <option value="CLOTHES">Clothes</option>
+                            <option value="ELECTRONICS">Electronics</option>
+                            <option value="FURNITURE">Furniture</option>
+                            <option value="TOYS">Toys</option>
+                        </select>
+                    </label>
+                    <label>Sort by
+                        <select name="sort">
+                            <option value="name,asc">Name A–Z</option>
+                            <option value="price,asc">Price low to high</option>
+                            <option value="price,desc">Price high to low</option>
+                        </select>
+                    </label>
+                </form>
+                <div class="catalog-state">
+                    <p id="catalog-status" role="status">Loading products…</p>
+                    <button id="catalog-retry" type="button" hidden>Retry</button>
+                </div>
+                <ul id="products" class="product-list" aria-label="Products"></ul>
+                <nav id="pagination" class="pagination" aria-label="Catalog pages" hidden>
+                    <button type="button" id="previous-page">Previous</button>
+                    <span id="page-indicator" aria-live="polite"></span>
+                    <button type="button" id="next-page">Next</button>
+                </nav>
+            </section>
+            <aside id="cart" tabindex="-1" aria-labelledby="cart-title">
+                <div class="basket">
+                    <div class="section-heading">
+                        <h2 id="cart-title">Your basket</h2>
+                        <span id="cart-count">0 items</span>
+                    </div>
+                    <p id="cart-empty">Add a product to start your order.</p>
+                    <ul id="cart-items" aria-label="Basket items"></ul>
+                    <div class="subtotal"><span>Subtotal</span><strong id="cart-total">0.000 OMR</strong></div>
+                    <button id="checkout" class="primary" type="button" disabled>Sign in to order</button>
+                    <p id="checkout-error" class="error" role="alert" hidden></p>
+                </div>
+                <section id="confirmation" class="receipt" aria-labelledby="receipt-title" hidden>
+                    <h2 id="receipt-title" tabindex="-1">Order placed</h2>
+                    <dl>
+                        <div><dt>Order ID</dt><dd id="order-id"></dd></div>
+                        <div><dt>Status</dt><dd id="order-receipt-status"></dd></div>
+                        <div><dt>Order total</dt><dd id="order-total"></dd></div>
+                        <div><dt>Invoice</dt><dd id="invoice-number"></dd></div>
+                    </dl>
+                    <button id="download-invoice" type="button">Download invoice</button>
+                    <p id="invoice-error" class="error" role="alert" hidden></p>
+                </section>
+            </aside>
+        </div>
+        <p id="announcement" class="visually-hidden" role="status"></p>
+    </main>
+    <dialog id="sign-in" aria-labelledby="sign-in-title">
+        <div class="section-heading dialog-heading">
+            <h2 id="sign-in-title">Sign in</h2>
+            <button id="close-sign-in" type="button">Cancel</button>
+        </div>
+        <form id="sign-in-form">
+            <p id="sign-in-notice" role="status" hidden></p>
+            <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+            <p id="sign-in-error" class="error" role="alert" hidden></p>
+            <button class="primary" type="submit">Sign in</button>
+        </form>
+    </dialog>
+    <dialog id="sign-up" aria-labelledby="sign-up-title">
+        <div class="section-heading dialog-heading">
+            <h2 id="sign-up-title">Create an account</h2>
+            <button id="close-sign-up" type="button">Cancel</button>
+        </div>
+        <form id="sign-up-form">
+            <label>Full name <input name="fullName" autocomplete="name" maxlength="120" required autofocus></label>
+            <label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+            <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" aria-describedby="signup-password-hint" required></label>
+            <p id="signup-password-hint" class="form-hint">Use 8–72 characters.</p>
+            <label>Account role
+                <select name="role">
+                    <option value="CUSTOMER">Customer</option>
+                    <option value="VENDOR">Vendor</option>
+                </select>
+            </label>
+            <label id="signup-shop" hidden>Shop name <input name="shopName" autocomplete="organization" maxlength="120" disabled></label>
+            <p id="signup-error" class="error" role="alert" hidden></p>
+            <button class="primary" type="submit">Create account</button>
+        </form>
+        <p id="signup-notice" role="status" tabindex="-1" hidden></p>
+    </dialog>
+    <dialog id="profile" aria-labelledby="profile-title">
+        <div class="section-heading dialog-heading">
+            <h2 id="profile-title">Your profile</h2>
+            <form method="dialog"><button>Close</button></form>
+        </div>
+        <dl class="profile-details">
+            <div><dt>Full name</dt><dd id="profile-name"></dd></div>
+            <div><dt>Account type</dt><dd>Customer</dd></div>
+            <div><dt>Email</dt><dd id="profile-email"></dd></div>
+        </dl>
+        <h3 id="profile-orders-title">Order history</h3>
+        <label class="directory-filter">Search your orders
+            <input id="profile-order-filter" type="search" placeholder="Search by product, date, or status">
+        </label>
+        <p id="profile-order-status" role="status"></p>
+        <ul id="profile-orders" class="profile-orders" aria-label="Your orders"></ul>
+    </dialog>
+    <dialog id="confirm-delete" aria-labelledby="confirm-delete-title">
+        <h2 id="confirm-delete-title">Delete account?</h2>
+        <p id="confirm-delete-description"></p>
+        <form method="dialog" class="admin-actions">
+            <button value="cancel" autofocus>Cancel</button>
+            <button class="danger-button" value="delete">Delete account</button>
+        </form>
+    </dialog>
+    <dialog id="confirm-product-delete" aria-labelledby="confirm-product-delete-title">
+        <h2 id="confirm-product-delete-title">Delete product?</h2>
+        <p id="confirm-product-delete-description"></p>
+        <form method="dialog" class="admin-actions">
+            <button value="cancel" autofocus>Cancel</button>
+            <button class="danger-button" value="delete">Delete product</button>
+        </form>
+    </dialog>
+    <dialog id="confirm-order-cancel" aria-labelledby="confirm-order-cancel-title">
+        <h2 id="confirm-order-cancel-title">Cancel this order?</h2>
+        <p class="workspace-note">The order will be cancelled and its items returned to stock.</p>
+        <form method="dialog" class="admin-actions">
+            <button value="keep" autofocus>Keep order</button>
+            <button class="danger-button" value="cancel-order">Cancel order</button>
+        </form>
+    </dialog>
+    <dialog id="confirm-scan-clear" aria-labelledby="confirm-scan-clear-title">
+        <h2 id="confirm-scan-clear-title">Clear scan history?</h2>
+        <p class="workspace-note">This deletes all saved scan records. Stock counts stay as they are.</p>
+        <form method="dialog" class="admin-actions">
+            <button value="keep" autofocus>Keep history</button>
+            <button class="danger-button" value="clear">Clear history</button>
+        </form>
+    </dialog>
+</body>
+</html>

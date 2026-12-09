@@ -82,18 +82,14 @@ public class InventoryScanService {
 
         int unitsAdded = Math.toIntExact(sumBoxes(boxes));
 
-        UUID productId = null;
-        if (scan.getProduct() != null) {
-            productId = scan.getProduct().getId();
-        }
-
-        String scannedBy = null;
-        if (scan.getScannedBy() != null) {
-            scannedBy = scan.getScannedBy().getEmail();
-        }
+        Product product = scan.getProduct();
+        AppUser scanner = scan.getScannedBy();
+        UUID productId = product == null ? null : product.getId();
+        String scannedBy = scanner == null ? null : scanner.getEmail();
 
         return new ScanHistoryResponse(scan.getId(), productId, scan.getInput(), boxes,
-                unitsAdded, scannedBy, scan.gettimestamp(), scan.getSourceIp()
+                unitsAdded, scannedBy, scan.gettimestamp(), scan.getSourceIp(),
+                product == null ? null : product.getName(), scanner == null ? null : scanner.getFullName()
         );
     }
 
