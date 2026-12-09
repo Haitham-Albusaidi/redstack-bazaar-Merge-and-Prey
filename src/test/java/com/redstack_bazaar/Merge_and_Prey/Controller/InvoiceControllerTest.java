@@ -6,7 +6,9 @@ import com.redstack_bazaar.Merge_and_Prey.Entities.CustomerOrder;
 import com.redstack_bazaar.Merge_and_Prey.Entities.Invoice;
 import com.redstack_bazaar.Merge_and_Prey.Service.InvoiceService;
 import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import com.redstack_bazaar.Merge_and_Prey.exception.GlobalExceptionHandler;
+import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +69,7 @@ class InvoiceControllerTest {
 
 		InvoiceController invoiceController = new InvoiceController();
 		setField(invoiceController, "invoiceService", invoiceService);
+    setField(invoiceService, "customerOrderRepository", mock(CustomerOrderRepository.class));
 		mockMvc = MockMvcBuilders.standaloneSetup(invoiceController)
 				.setControllerAdvice(new GlobalExceptionHandler())
 				.build();
@@ -80,8 +83,8 @@ class InvoiceControllerTest {
 		when(order.getCustomer()).thenReturn(owner);
 
 		List<InvoiceLineItem> lines = List.of(
-				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345")),
-				new InvoiceLineItem("Cotton Shirt", "CLOTHES", 1, new BigDecimal("7.115"))
+				new InvoiceLineItem("Wireless Mouse", Category.ELECTRONICS, 2, new BigDecimal("12.345")),
+				new InvoiceLineItem("Cotton Shirt", Category.CLOTHES, 1, new BigDecimal("7.115"))
 		);
 
 		invoice = InvoiceService.builder(new CategoryRuleRegistry())
@@ -154,8 +157,8 @@ class InvoiceControllerTest {
 		when(order.getCustomer()).thenReturn(owner);
 
 		List<InvoiceLineItem> mixedLines = List.of(
-				new InvoiceLineItem("Oak Desk", "FURNITURE", 2, new BigDecimal("45.000")),
-				new InvoiceLineItem("Wireless Mouse", "ELECTRONICS", 2, new BigDecimal("12.345"))
+				new InvoiceLineItem("Oak Desk", Category.FURNITURE, 2, new BigDecimal("45.000")),
+				new InvoiceLineItem("Wireless Mouse", Category.ELECTRONICS, 2, new BigDecimal("12.345"))
 		);
 		Invoice mixedInvoice = InvoiceService.builder(new CategoryRuleRegistry())
 				.order(order)

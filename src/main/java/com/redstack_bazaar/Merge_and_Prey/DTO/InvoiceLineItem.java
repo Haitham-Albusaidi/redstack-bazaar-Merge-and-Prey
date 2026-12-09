@@ -1,5 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.DTO;
 
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
+
 import java.math.BigDecimal;
 import java.util.Objects;
 
@@ -8,7 +10,7 @@ import java.util.Objects;
  */
 public record InvoiceLineItem(
 		String itemName,
-		String category,
+		Category category,
 		int quantity,
 		BigDecimal unitPrice
 ) {
@@ -18,9 +20,7 @@ public record InvoiceLineItem(
 		if (itemName == null || itemName.isBlank()) {
 			throw new IllegalArgumentException("itemName must not be blank");
 		}
-		if (category == null || category.isBlank()) {
-			throw new IllegalArgumentException("category must not be blank");
-		}
+		Objects.requireNonNull(category, "category must not be null");
 		if (quantity <= 0) {
 			throw new IllegalArgumentException("quantity must be positive");
 		}
