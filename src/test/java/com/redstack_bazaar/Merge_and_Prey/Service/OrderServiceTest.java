@@ -202,4 +202,63 @@ class OrderServiceTest {
 				() -> orderService.updateOrderStatus(orderId, OrderStatus.PAID, Role.VENDOR));
 		verify(customerOrderRepository, never()).findByIdForUpdate(any());
 	}
+
+	// Verifies cancellation fails with StockOverflowException and leaves status and stock unchanged when restocked to Integer.MAX_VALUE.
+	@Test
+	void cancelThrowsStockOverflowAndLeavesStateUnchangedAtMaxStock() {
+		Product product = createProduct("Maxed Item", Integer.MAX_VALUE);
+		CustomerOrder order = createOrder(OrderStatus.PLACED, new OrderItem(1, new BigDecimal("10.000"), product));
+
+		when(customerOrderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+		when(productRepository.findByIdForUpdate(product.getId())).thenReturn(Optional.of(product));
+
+		assertThrows(OrderService.StockOverflowException.class,
+				() -> orderService.updateOrderStatus(order.getId(), OrderStatus.CANCELLED, Role.STAFF));
+
+		assertEquals(OrderStatus.PLACED, order.getStatus());
+		assertEquals(Integer.MAX_VALUE, product.getStock());
+		verify(productRepository, never()).save(any());
+		verify(customerOrderRepository, never()).save(any());
+	}
+
+	// Verifies multi-item cancellation leaves all products' stock and order status unchanged if any item overflows.
+	@Test
+	void cancelMultiItemOverflowLeavesAllStockAndStatusUnchanged() {
+		Product productA = createProduct("Normal Item", 10);
+		Product productB = createProduct("Maxed Item", Integer.MAX_VALUE - 1);
+		CustomerOrder order = createOrder(
+				OrderStatus.PAID,
+				new OrderItem(2, new BigDecimal("10.000"), productA),
+				new OrderItem(2, new BigDecimal("10.000"), productB));
+
+		when(customerOrderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+		when(productRepository.findByIdForUpdate(productA.getId())).thenReturn(Optional.of(productA));
+		when(productRepository.findByIdForUpdate(productB.getId())).thenReturn(Optional.of(productB));
+
+		assertThrows(OrderService.StockOverflowException.class,
+				() -> orderService.updateOrderStatus(order.getId(), OrderStatus.CANCELLED, Role.ADMIN));
+
+		assertEquals(OrderStatus.PAID, order.getStatus());
+		assertEquals(10, productA.getStock());
+		assertEquals(Integer.MAX_VALUE - 1, productB.getStock());
+		verify(productRepository, never()).save(any());
+		verify(customerOrderRepository, never()).save(any());
+	}
+
+	// Verifies cancellation succeeds when restored stock reaches Integer.MAX_VALUE exactly.
+	@Test
+	void cancelSucceedsWhenRestoredStockEqualsMaxValue() {
+		Product product = createProduct("Boundary Item", Integer.MAX_VALUE - 3);
+		CustomerOrder order = createOrder(OrderStatus.PLACED, new OrderItem(3, new BigDecimal("10.000"), product));
+
+		when(customerOrderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
+		when(productRepository.findByIdForUpdate(product.getId())).thenReturn(Optional.of(product));
+		when(customerOrderRepository.save(order)).thenReturn(order);
+
+		OrderResponse cancelled = orderService.updateOrderStatus(order.getId(), OrderStatus.CANCELLED, Role.STAFF);
+
+		assertEquals(OrderStatus.CANCELLED, cancelled.status());
+		assertEquals(Integer.MAX_VALUE, product.getStock());
+		verify(productRepository, times(1)).save(product);
+	}
 }

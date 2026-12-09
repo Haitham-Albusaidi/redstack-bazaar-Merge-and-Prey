@@ -172,16 +172,37 @@ public class OrderService {
 	private void restoreOrderStock(List<OrderItem> items) {
 		Map<UUID, Integer> quantitiesByProduct = new LinkedHashMap<>();
 		for (OrderItem item : items) {
-			quantitiesByProduct.merge(item.getProduct().getId(), item.getQuantity(), Integer::sum);
+			UUID productId = item.getProduct().getId();
+			int itemQuantity = item.getQuantity();
+			Integer existing = quantitiesByProduct.get(productId);
+			if (existing == null) {
+				quantitiesByProduct.put(productId, itemQuantity);
+			} else {
+				if (itemQuantity > Integer.MAX_VALUE - existing) {
+					throw new StockOverflowException(productId, existing, itemQuantity);
+				}
+				quantitiesByProduct.put(productId, existing + itemQuantity);
+			}
 		}
 
 		List<UUID> productIds = new ArrayList<>(quantitiesByProduct.keySet());
 		Collections.sort(productIds);
 
+		// Lock and validate all products before mutating any stock so overflow leaves state untouched.
+		Map<Product, Integer> updatedStocks = new LinkedHashMap<>();
 		for (UUID productId : productIds) {
 			Product product = productRepository.findByIdForUpdate(productId)
 					.orElseThrow(() -> new ProductNotFoundException(productId));
-			product.setStock(product.getStock() + quantitiesByProduct.get(productId));
+			int quantityToRestore = quantitiesByProduct.get(productId);
+			if ((long) product.getStock() + quantityToRestore > Integer.MAX_VALUE) {
+				throw new StockOverflowException(productId, product.getStock(), quantityToRestore);
+			}
+			updatedStocks.put(product, product.getStock() + quantityToRestore);
+		}
+
+		for (Map.Entry<Product, Integer> entry : updatedStocks.entrySet()) {
+			Product product = entry.getKey();
+			product.setStock(entry.getValue());
 			productRepository.save(product);
 		}
 	}
@@ -316,6 +337,15 @@ public class OrderService {
 
 		public InvalidOrderStatusTransitionException(OrderStatus currentStatus, OrderStatus targetStatus) {
 			super("Invalid order status transition from " + currentStatus + " to " + targetStatus);
+		}
+	}
+
+	// Thrown when restoring stock on cancellation would exceed Integer.MAX_VALUE.
+	public static class StockOverflowException extends RuntimeException {
+
+		public StockOverflowException(UUID productId, int currentStock, int restoreQuantity) {
+			super("Cannot cancel order: restoring " + restoreQuantity + " units for product " + productId
+					+ " with stock " + currentStock + " would exceed the maximum stock limit of " + Integer.MAX_VALUE);
 		}
 	}
 }

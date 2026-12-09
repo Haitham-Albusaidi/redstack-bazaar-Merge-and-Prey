@@ -91,6 +91,14 @@ public class OrderController {
 		return error(HttpStatus.CONFLICT, exception.getMessage(), request);
 	}
 
+	// Returns 409 when cancelling an order would overflow a product's stock count.
+	@ExceptionHandler(OrderService.StockOverflowException.class)
+	public ResponseEntity<ApiErrorResponse> handleStockOverflow(
+			OrderService.StockOverflowException exception,
+			HttpServletRequest request) {
+		return error(HttpStatus.CONFLICT, exception.getMessage(), request);
+	}
+
 	@ExceptionHandler(OrderService.InvalidOrderRequestException.class)
 	public ResponseEntity<ApiErrorResponse> handleInvalidOrder(
 			OrderService.InvalidOrderRequestException exception, HttpServletRequest request) {

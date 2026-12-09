@@ -164,4 +164,22 @@ class OrderControllerTest {
 						.content("{}"))
 				.andExpect(status().isBadRequest());
 	}
+
+	// Verifies stock overflow on cancellation returns 409 Conflict with a clear message.
+	@Test
+	void stockOverflowOnCancelReturns409() throws Exception {
+		mockUser("admin@redstack.om", Role.ADMIN);
+		UUID orderId = UUID.randomUUID();
+		UUID productId = UUID.randomUUID();
+		when(orderService.updateOrderStatus(orderId, OrderStatus.CANCELLED, Role.ADMIN))
+				.thenThrow(new OrderService.StockOverflowException(productId, Integer.MAX_VALUE, 1));
+
+		mockMvc.perform(patch("/api/orders/" + orderId + "/status")
+						.header(HttpHeaders.AUTHORIZATION, basic("admin@redstack.om", "secret123"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"status\":\"CANCELLED\"}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.message").isNotEmpty());
+	}
 }
