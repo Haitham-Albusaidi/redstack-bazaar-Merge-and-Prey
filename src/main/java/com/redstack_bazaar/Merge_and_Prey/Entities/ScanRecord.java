@@ -33,6 +33,14 @@ public class ScanRecord {
     @Column(nullable = false)
     private String output;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id")
+    private Product product;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "scanned_by_id")
+    private AppUser scannedBy;
+
 
     public UUID getId() {
         return id;
@@ -69,5 +77,21 @@ public class ScanRecord {
     }
     public LocalDateTime gettimestamp() {
         return timestamp;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
+    }
+
+    public AppUser getScannedBy() {
+        return scannedBy;
+    }
+
+    public void setScannedBy(AppUser scannedBy) {
+        this.scannedBy = scannedBy;
     }
 }
