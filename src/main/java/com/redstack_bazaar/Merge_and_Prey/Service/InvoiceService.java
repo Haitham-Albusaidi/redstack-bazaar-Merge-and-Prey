@@ -7,6 +7,7 @@ import com.redstack_bazaar.Merge_and_Prey.category.CategoryRuleRegistry;
 import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import com.redstack_bazaar.Merge_and_Prey.repository.CustomerOrderRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.InvoiceRepository;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -57,34 +58,24 @@ public class InvoiceService {
 
 	private static final String INVOICES_PREFIX = "invoices/";
 
-	private final InvoiceRepository invoiceRepository;
-	private final ApplicationEventPublisher eventPublisher;
-	private final Path invoicesRoot;
-	private final Clock clock;
-	private final CategoryRuleRegistry categoryRuleRegistry;
-
-	// Injects repository, event publisher, and invoices directory for Spring
 	@Autowired
-	public InvoiceService(
-			InvoiceRepository invoiceRepository,
-			ApplicationEventPublisher eventPublisher,
-			CategoryRuleRegistry categoryRuleRegistry,
-			@Value("${app.invoices.dir:invoices}") String invoicesDir) {
-		this(invoiceRepository, eventPublisher, Path.of(invoicesDir), Clock.systemUTC(), categoryRuleRegistry);
-	}
+	private InvoiceRepository invoiceRepository;
 
-	// Creates the service with injectable root path and clock for unit tests
-	public InvoiceService(
-			InvoiceRepository invoiceRepository,
-			ApplicationEventPublisher eventPublisher,
-			Path invoicesRoot,
-			Clock clock,
-			CategoryRuleRegistry categoryRuleRegistry) {
-		this.invoiceRepository = invoiceRepository;
-		this.eventPublisher = eventPublisher;
-		this.invoicesRoot = invoicesRoot.toAbsolutePath().normalize();
-		this.clock = clock;
-		this.categoryRuleRegistry = categoryRuleRegistry;
+	@Autowired
+	private ApplicationEventPublisher eventPublisher;
+
+	@Autowired
+	private CategoryRuleRegistry categoryRuleRegistry;
+
+	@Value("${app.invoices.dir:invoices}")
+	private String invoicesDir;
+
+	private Path invoicesRoot;
+	private Clock clock = Clock.systemUTC();
+
+	@PostConstruct
+	void initializeInvoicesRoot() {
+		invoicesRoot = Path.of(invoicesDir).toAbsolutePath().normalize();
 	}
 
 	// Creates and persists one invoice inside the checkout transaction and queues post-commit file output

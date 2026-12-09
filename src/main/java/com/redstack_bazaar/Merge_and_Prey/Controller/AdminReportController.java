@@ -5,6 +5,7 @@ import com.redstack_bazaar.Merge_and_Prey.DTO.LowStockProductResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.TopProductResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.VendorRevenueResponse;
 import com.redstack_bazaar.Merge_and_Prey.Service.AdminReportService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,12 +20,8 @@ import java.util.List;
 @RequestMapping("/api/admin/reports")
 public class AdminReportController {
 
-	private final AdminReportService adminReportService;
-
-	// Injects the admin report service
-	public AdminReportController(AdminReportService adminReportService) {
-		this.adminReportService = adminReportService;
-	}
+	@Autowired
+	private AdminReportService adminReportService;
 
 	// Returns the top five products by units sold
 	@GetMapping("/top-products")

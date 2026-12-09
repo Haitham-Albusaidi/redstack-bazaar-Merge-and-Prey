@@ -10,6 +10,7 @@ import com.redstack_bazaar.Merge_and_Prey.repository.AppUserRepository;
 import com.redstack_bazaar.Merge_and_Prey.repository.VendorProfileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,14 +24,11 @@ public class AdminService {
 
 	private static final Logger log = LoggerFactory.getLogger(AdminService.class);
 
-	private final AppUserRepository appUserRepository;
-	private final VendorProfileRepository vendorProfileRepository;
+	@Autowired
+	private AppUserRepository appUserRepository;
 
-	// Injects the repositories
-	public AdminService(AppUserRepository appUserRepository, VendorProfileRepository vendorProfileRepository) {
-		this.appUserRepository = appUserRepository;
-		this.vendorProfileRepository = vendorProfileRepository;
-	}
+	@Autowired
+	private VendorProfileRepository vendorProfileRepository;
 
 	// Changes a user's role, an admin cannot change their own role so the store never loses its admin by mistake,
 	// and a user can only become a VENDOR if they already have a vendor shop to approve

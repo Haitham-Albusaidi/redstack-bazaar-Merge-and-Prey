@@ -1,6 +1,7 @@
 package com.redstack_bazaar.Merge_and_Prey.Config;
 
 import com.redstack_bazaar.Merge_and_Prey.Service.DemoDataSeeder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -13,12 +14,8 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true", matchIfMissing = true)
 public class DemoDataRunner implements CommandLineRunner {
 
-	private final DemoDataSeeder demoDataSeeder;
-
-	// Injects the seeder
-	public DemoDataRunner(DemoDataSeeder demoDataSeeder) {
-		this.demoDataSeeder = demoDataSeeder;
-	}
+	@Autowired
+	private DemoDataSeeder demoDataSeeder;
 
 	// Seeds the demo data on startup
 	@Override

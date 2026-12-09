@@ -19,6 +19,7 @@ import com.redstack_bazaar.Merge_and_Prey.repository.VendorProfileRepository;
 import com.redstack_bazaar.Merge_and_Prey.scanner.SequenceDecoder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,43 +51,38 @@ public class DemoDataSeeder {
 
 	private static final String[] DEMO_SCANS = {"aa", "abbcc", "dz_a_aazzaaa", "abcdabcdab"};
 
-	private final AppUserRepository appUserRepository;
-	private final VendorProfileRepository vendorProfileRepository;
-	private final ProductRepository productRepository;
-	private final CustomerOrderRepository customerOrderRepository;
-	private final ScanRecordRepository scanRecordRepository;
-	private final InvoiceService invoiceService;
-	private final SequenceDecoder sequenceDecoder;
-	private final PasswordEncoder passwordEncoder;
-	private final String adminEmail;
-	private final String adminPassword;
-	private final String demoPassword;
+	@Autowired
+	private AppUserRepository appUserRepository;
 
-	// Injects the repositories, the teammates' services and the credentials from the environment
-	public DemoDataSeeder(
-			AppUserRepository appUserRepository,
-			VendorProfileRepository vendorProfileRepository,
-			ProductRepository productRepository,
-			CustomerOrderRepository customerOrderRepository,
-			ScanRecordRepository scanRecordRepository,
-			InvoiceService invoiceService,
-			SequenceDecoder sequenceDecoder,
-			PasswordEncoder passwordEncoder,
-			@Value("${app.seed.admin-email:}") String adminEmail,
-			@Value("${app.seed.admin-password:}") String adminPassword,
-			@Value("${app.seed.demo-password:}") String demoPassword) {
-		this.appUserRepository = appUserRepository;
-		this.vendorProfileRepository = vendorProfileRepository;
-		this.productRepository = productRepository;
-		this.customerOrderRepository = customerOrderRepository;
-		this.scanRecordRepository = scanRecordRepository;
-		this.invoiceService = invoiceService;
-		this.sequenceDecoder = sequenceDecoder;
-		this.passwordEncoder = passwordEncoder;
-		this.adminEmail = adminEmail;
-		this.adminPassword = adminPassword;
-		this.demoPassword = demoPassword;
-	}
+	@Autowired
+	private VendorProfileRepository vendorProfileRepository;
+
+	@Autowired
+	private ProductRepository productRepository;
+
+	@Autowired
+	private CustomerOrderRepository customerOrderRepository;
+
+	@Autowired
+	private ScanRecordRepository scanRecordRepository;
+
+	@Autowired
+	private InvoiceService invoiceService;
+
+	@Autowired
+	private SequenceDecoder sequenceDecoder;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
+
+	@Value("${app.seed.admin-email:}")
+	private String adminEmail;
+
+	@Value("${app.seed.admin-password:}")
+	private String adminPassword;
+
+	@Value("${app.seed.demo-password:}")
+	private String demoPassword;
 
 	// Seeds everything in dependency order: accounts, vendor shops, products, orders, scans
 	@Transactional

@@ -37,6 +37,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 class DemoDataSeederTest {
 
@@ -92,9 +93,19 @@ class DemoDataSeederTest {
 	}
 
 	private DemoDataSeeder seeder(String adminEmail, String adminPassword, String demoPassword) {
-		return new DemoDataSeeder(appUserRepository, vendorProfileRepository, productRepository,
-				customerOrderRepository, scanRecordRepository, invoiceService, new BarcodeSequenceDecoder(),
-				passwordEncoder, adminEmail, adminPassword, demoPassword);
+		DemoDataSeeder seeder = new DemoDataSeeder();
+		setField(seeder, "appUserRepository", appUserRepository);
+		setField(seeder, "vendorProfileRepository", vendorProfileRepository);
+		setField(seeder, "productRepository", productRepository);
+		setField(seeder, "customerOrderRepository", customerOrderRepository);
+		setField(seeder, "scanRecordRepository", scanRecordRepository);
+		setField(seeder, "invoiceService", invoiceService);
+		setField(seeder, "sequenceDecoder", new BarcodeSequenceDecoder());
+		setField(seeder, "passwordEncoder", passwordEncoder);
+		setField(seeder, "adminEmail", adminEmail);
+		setField(seeder, "adminPassword", adminPassword);
+		setField(seeder, "demoPassword", demoPassword);
+		return seeder;
 	}
 
 	@Test
