@@ -11,6 +11,7 @@ public record ProductResponse(
         String name,
         String description,
         BigDecimal price,
+        String currency,
         int stock,
         Category category,
         String size,
