@@ -45,8 +45,8 @@ public class ProductController {
     }
     /** Public product read. */
     @GetMapping("/{id}")
-    public ProductResponse get(@PathVariable UUID id) {
-        return catalogService.get(id);
+    public ProductResponse get(@PathVariable UUID id, @RequestParam(required = false) String currency) {
+        return catalogService.get(id, currency);
     }
 
     /** Creates a product and returns 201 with its Location header. */

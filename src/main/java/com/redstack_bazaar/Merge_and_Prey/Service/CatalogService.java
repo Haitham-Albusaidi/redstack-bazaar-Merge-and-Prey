@@ -18,14 +18,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
 import com.redstack_bazaar.Merge_and_Prey.DTO.ProductPageResponse;
 import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+
+import java.math.RoundingMode;
 import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Set;
@@ -44,15 +47,17 @@ public class CatalogService {
     private final AppUserRepository users;
     private final CategoryRuleRegistry categoryRules;
 
-    public CatalogService(
-            ProductRepository products,
-            VendorProfileRepository vendors,
-            AppUserRepository users,
-            CategoryRuleRegistry categoryRules) {
+    private static final Logger log = LoggerFactory.getLogger(CatalogService.class);
+    private static final Set<String> SUPPORTED_CURRENCIES = Set.of("OMR", "USD", "EUR", "GBP");
+
+    private final ExchangeRateClient exchangeRateClient;
+
+    public CatalogService(ProductRepository products, VendorProfileRepository vendors, AppUserRepository users, CategoryRuleRegistry categoryRules, ExchangeRateClient exchangeRateClient) {
         this.products = products;
         this.vendors = vendors;
         this.users = users;
         this.categoryRules = categoryRules;
+        this.exchangeRateClient = exchangeRateClient;
     }
 
     /** Public read: returns 404 if the product does not exist. */
@@ -134,6 +139,26 @@ public class CatalogService {
         return ProductPageResponse.from(results);
     }
 
+    /** Updates an existing product; only its vendor or an admin may do so. */
+    public ProductResponse update(UUID id, ProductRequest request, Authentication authentication) {
+        Product product = findProduct(id);
+        authorizeWrite(product, authentication);
+
+        if (request.sellerId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sellerId cannot be changed on update");
+        }
+
+        product.setName(request.name());
+        product.setPrice(request.price());
+        product.setStock(request.stock());
+        product.setCategory(request.category());
+        copyDetails(request, product);
+
+        categoryRules.getRule(product.getCategory()).validate(product);
+
+        return toResponse(products.save(product));
+    }
+
     private Sort parsePublicSort(String requestedSort) {
         if (requestedSort == null || requestedSort.isBlank()) {
             return Sort.by(Sort.Order.asc("price"), Sort.Order.asc("id"));
@@ -151,24 +176,16 @@ public class CatalogService {
 
         Sort.Direction direction;
         try {
-            direction = parts.length == 1 || parts[1].isBlank()
-                    ? Sort.Direction.ASC
-                    : Sort.Direction.fromString(parts[1].trim());
+            direction = parts.length == 1 || parts[1].isBlank() ? Sort.Direction.ASC : Sort.Direction.fromString(parts[1].trim());
         } catch (IllegalArgumentException exception) {
             throw invalidSort();
         }
 
-        return Sort.by(
-                new Sort.Order(direction, field),
-                new Sort.Order(direction, "id")
-        );
+        return Sort.by(new Sort.Order(direction, field), new Sort.Order(direction, "id"));
     }
 
     private ResponseStatusException invalidSort() {
-        return new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "sort must use an allowed field (price or name) and direction (asc or desc)"
-        );
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "sort must use an allowed field (price or name) and direction (asc or desc)");
     }
     /** Creates a product for the authenticated vendor or for an admin-selected seller. */
     public ProductResponse create(ProductRequest request, Authentication authentication) {
@@ -205,25 +222,33 @@ public class CatalogService {
     }
 
     /** Updates an existing product; only its vendor or an admin may do so. */
-    public ProductResponse update(
-            UUID id, ProductRequest request, Authentication authentication) {
+    @Transactional(readOnly = true)
+    public ProductResponse get(UUID id, String requestedCurrency) {
         Product product = findProduct(id);
-        authorizeWrite(product, authentication);
 
-        if (request.sellerId() != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "sellerId cannot be changed on update");
+        String currency = requestedCurrency == null ? "OMR" : requestedCurrency.trim().toUpperCase(Locale.ROOT);
+
+        if (!SUPPORTED_CURRENCIES.contains(currency)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported currency: " + currency);
         }
 
-        product.setName(request.name());
-        product.setPrice(request.price());
-        product.setStock(request.stock());
-        product.setCategory(request.category());
-        copyDetails(request, product);
+        BigDecimal originalPrice = product.getPrice();
 
-        categoryRules.getRule(product.getCategory()).validate(product);
+        if ("OMR".equals(currency)) {
+            return toResponse(product, originalPrice, "OMR");
+        }
 
-        return toResponse(products.save(product));
+        try {
+            BigDecimal rate = exchangeRateClient.getRateFromOmr(currency);
+            int decimalPlaces = java.util.Currency.getInstance(currency).getDefaultFractionDigits();
+
+            BigDecimal convertedPrice = originalPrice.multiply(rate).setScale(decimalPlaces, RoundingMode.HALF_UP);
+
+            return toResponse(product, convertedPrice, currency);
+        } catch (Exception exception) {
+            log.warn("Currency conversion to {} failed; returning OMR price", currency, exception);
+            return toResponse(product, originalPrice, "OMR");
+        }
     }
 
     /** Deletes an existing product after checking its owner. */
@@ -287,11 +312,16 @@ public class CatalogService {
     }
 
     private ProductResponse toResponse(Product product) {
+        return toResponse(product, product.getPrice(), "OMR");
+    }
+
+    private ProductResponse toResponse(Product product, BigDecimal price, String currency) {
         return new ProductResponse(
                 product.getId(),
                 product.getName(),
                 product.getDescription(),
-                product.getPrice(),
+                price,
+                currency,
                 product.getStock(),
                 product.getCategory(),
                 product.getSize(),
