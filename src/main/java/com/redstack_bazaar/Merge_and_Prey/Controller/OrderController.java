@@ -2,6 +2,7 @@ package com.redstack_bazaar.Merge_and_Prey.Controller;
 
 import com.redstack_bazaar.Merge_and_Prey.DTO.ApiErrorResponse;
 import com.redstack_bazaar.Merge_and_Prey.DTO.OrderResponse;
+import com.redstack_bazaar.Merge_and_Prey.DTO.OrderStatusUpdateRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderRequest;
 import com.redstack_bazaar.Merge_and_Prey.DTO.PlaceOrderResponse;
 import com.redstack_bazaar.Merge_and_Prey.Service.OrderService;
@@ -10,9 +11,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -56,6 +59,17 @@ public class OrderController {
 		return ResponseEntity.ok(response);
 	}
 
+	// Updates an order status for staff or admins and returns the updated order DTO.
+	@PatchMapping("/{id}/status")
+	@PreAuthorize("hasAnyRole('STAFF', 'ADMIN')")
+	public ResponseEntity<OrderResponse> updateOrderStatus(
+			@PathVariable UUID id,
+			@Valid @RequestBody OrderStatusUpdateRequest request,
+			@AuthenticationPrincipal AppUserPrincipal principal) {
+		OrderResponse response = orderService.updateOrderStatus(id, request.status(), principal.getRole());
+		return ResponseEntity.ok(response);
+	}
+
 	@ExceptionHandler(OrderService.ProductNotFoundException.class)
 	public ResponseEntity<ApiErrorResponse> handleProductNotFound(
 			OrderService.ProductNotFoundException exception,
@@ -77,9 +91,24 @@ public class OrderController {
 		return error(HttpStatus.CONFLICT, exception.getMessage(), request);
 	}
 
+	// Returns 409 when cancelling an order would overflow a product's stock count.
+	@ExceptionHandler(OrderService.StockOverflowException.class)
+	public ResponseEntity<ApiErrorResponse> handleStockOverflow(
+			OrderService.StockOverflowException exception,
+			HttpServletRequest request) {
+		return error(HttpStatus.CONFLICT, exception.getMessage(), request);
+	}
+
 	@ExceptionHandler(OrderService.InvalidOrderRequestException.class)
 	public ResponseEntity<ApiErrorResponse> handleInvalidOrder(
 			OrderService.InvalidOrderRequestException exception, HttpServletRequest request) {
+		return error(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
+	}
+
+	// Returns 400 when the requested order status transition is not allowed.
+	@ExceptionHandler(OrderService.InvalidOrderStatusTransitionException.class)
+	public ResponseEntity<ApiErrorResponse> handleInvalidStatusTransition(
+			OrderService.InvalidOrderStatusTransitionException exception, HttpServletRequest request) {
 		return error(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
 	}
 

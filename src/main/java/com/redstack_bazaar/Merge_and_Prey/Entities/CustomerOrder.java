@@ -75,6 +75,11 @@ public class CustomerOrder {
 		return status;
 	}
 
+	// Updates the order status after transition validation.
+	public void setStatus(OrderStatus status) {
+		this.status = status;
+	}
+
 	public LocalDateTime getPlacedAt() {
 		return placedAt;
 	}
