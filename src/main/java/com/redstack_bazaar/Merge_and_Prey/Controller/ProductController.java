@@ -7,7 +7,10 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.redstack_bazaar.Merge_and_Prey.DTO.ProductPageResponse;
+import com.redstack_bazaar.Merge_and_Prey.enums.Category;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.UUID;
 
@@ -20,6 +23,26 @@ public class ProductController {
         this.catalogService = catalogService;
     }
 
+    @GetMapping
+    public ProductPageResponse search(
+            @RequestParam(required = false) Category category,
+            @RequestParam(required = false, name = "q") String q,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String sort
+    ) {
+        return catalogService.searchPublicProducts(
+                category,
+                q,
+                minPrice,
+                maxPrice,
+                page,
+                size,
+                sort
+        );
+    }
     /** Public product read. */
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable UUID id) {
