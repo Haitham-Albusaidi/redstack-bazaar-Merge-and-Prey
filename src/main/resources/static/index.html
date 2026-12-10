@@ -9,13 +9,24 @@
     <script src="/storefront.js" defer></script>
 </head>
 <body>
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <symbol id="icon-basket" viewBox="0 0 24 24"><path d="M3 10h18l-2 9H5l-2-9Zm4 0 5-6 5 6M10 13v3m4-3v3"/></symbol>
+        <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+        <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></symbol>
+        <symbol id="icon-all" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+        <symbol id="icon-clothes" viewBox="0 0 24 24"><path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3c0 2-1.8 3-4 3S8 6 8 4Z"/></symbol>
+        <symbol id="icon-electronics" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+        <symbol id="icon-furniture" viewBox="0 0 24 24"><path d="M6 12V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v5m-3 1v1H9v-1a3 3 0 1 0-6 0v5h18v-5a3 3 0 1 0-6 0ZM6 18v2m12-2v2"/></symbol>
+        <symbol id="icon-toys" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9v9M4 7.5l8 4.5 8-4.5M8 5.25l8 4.5"/></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    </svg>
     <a class="skip-link" href="#catalog">Skip to products</a>
     <header class="site-header">
         <div class="frame header-inner">
-            <a class="wordmark" href="/">RedStack <span>Bazaar</span></a>
+            <a class="wordmark" href="/"><span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#icon-basket"></use></svg></span><span>RedStack <em>Bazaar</em></span></a>
             <nav class="header-actions" aria-label="Storefront">
                 <a id="cart-link" class="cart-link" href="#cart" aria-label="Basket, 0 items">
-                    Basket <span id="basket-count" class="basket-badge" aria-hidden="true">0</span>
+                    <svg class="icon" aria-hidden="true"><use href="#icon-basket"></use></svg> Basket <span id="basket-count" class="basket-badge" aria-hidden="true">0</span>
                 </a>
                 <a id="admin-link" class="role-entry" href="#admin-panel" hidden>Administration</a>
                 <a id="staff-link" class="role-entry" href="#staff-panel" hidden>Staff tools</a>
@@ -28,10 +39,12 @@
     </header>
     <main class="frame">
         <section class="intro" id="storefront-intro" aria-labelledby="page-title">
-            <h1 id="page-title">The Bazaar</h1>
-            <p>Browse clothes, electronics, furniture, and toys, all in one place.</p>
-            <a class="intro-action" href="#catalog">Browse products</a>
-            <div class="intro-art" aria-hidden="true"><span></span><span></span><span></span></div>
+            <div class="intro-copy">
+                <h1 id="page-title">The Bazaar</h1>
+                <p>Browse clothes, electronics, furniture, and toys, all in one place.</p>
+                <a class="intro-action" href="#catalog">Browse products <svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></a>
+            </div>
+            <img class="intro-art" src="/bazaar-stall.svg" width="520" height="280" alt="">
         </section>
         <section id="admin-panel" class="admin-panel workspace-panel" aria-labelledby="admin-title" hidden>
             <div class="section-heading workspace-head">
@@ -329,25 +342,25 @@
             <section id="catalog" tabindex="-1" class="catalog-card" aria-labelledby="catalog-title">
                 <div class="section-heading catalog-heading">
                     <h2 id="catalog-title">Shop products</h2>
-                    <p id="results-count"></p>
+                    <p id="results-count" aria-live="polite"></p>
                 </div>
                 <form id="filters" class="filters" role="search">
+                    <input type="hidden" name="category" value="">
+                    <div class="category-nav" role="group" aria-label="Filter by category">
+                        <button type="button" data-category="" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-all"></use></svg>All products</button>
+                        <button type="button" data-category="CLOTHES" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-clothes"></use></svg>Clothes</button>
+                        <button type="button" data-category="ELECTRONICS" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-electronics"></use></svg>Electronics</button>
+                        <button type="button" data-category="FURNITURE" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-furniture"></use></svg>Furniture</button>
+                        <button type="button" data-category="TOYS" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-toys"></use></svg>Toys</button>
+                    </div>
                     <div class="search">
                         <label for="catalog-query">Search products</label>
                         <div class="search-field">
+                            <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
                             <input id="catalog-query" name="q" type="search" maxlength="120" placeholder="Search by name">
                             <button type="submit">Search</button>
                         </div>
                     </div>
-                    <label>Category
-                        <select name="category">
-                            <option value="">All categories</option>
-                            <option value="CLOTHES">Clothes</option>
-                            <option value="ELECTRONICS">Electronics</option>
-                            <option value="FURNITURE">Furniture</option>
-                            <option value="TOYS">Toys</option>
-                        </select>
-                    </label>
                     <label>Sort by
                         <select name="sort">
                             <option value="name,asc">Name A–Z</option>
@@ -359,6 +372,7 @@
                 <div class="catalog-state">
                     <p id="catalog-status" role="status">Loading products…</p>
                     <button id="catalog-retry" type="button" hidden>Retry</button>
+                    <button id="clear-filters" type="button" hidden>Clear filters</button>
                 </div>
                 <ul id="products" class="product-list" aria-label="Products"></ul>
                 <nav id="pagination" class="pagination" aria-label="Catalog pages" hidden>
@@ -370,14 +384,25 @@
             <aside id="cart" tabindex="-1" aria-labelledby="cart-title">
                 <div class="basket">
                     <div class="section-heading">
-                        <h2 id="cart-title">Your basket</h2>
+                        <h2 id="cart-title"><svg class="icon" aria-hidden="true"><use href="#icon-basket"></use></svg>Your basket</h2>
                         <span id="cart-count">0 items</span>
                     </div>
-                    <p id="cart-empty">Add a product to start your order.</p>
+                    <div id="cart-empty" class="basket-empty">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-basket"></use></svg>
+                        <div>
+                            <p><strong>Your basket is empty</strong><span>Add a product to start your order.</span></p>
+                            <a href="#catalog">Browse products</a>
+                        </div>
+                    </div>
                     <ul id="cart-items" aria-label="Basket items"></ul>
-                    <div class="subtotal"><span>Subtotal</span><strong id="cart-total">0.000 OMR</strong></div>
-                    <button id="checkout" class="primary" type="button" disabled>Sign in to order</button>
-                    <p id="checkout-error" class="error" role="alert" hidden></p>
+                    <div id="basket-summary" hidden>
+                        <div class="subtotal"><span>Subtotal</span><strong id="cart-total">0.000 OMR</strong></div>
+                        <p id="checkout-blocked" hidden>Update the marked items before placing your order.</p>
+                        <p id="checkout-error" class="error" role="alert"></p>
+                        <button id="checkout" class="primary" type="button" disabled>Sign in to order</button>
+                        <a class="continue-shopping" href="#catalog">Continue shopping</a>
+                    </div>
+                    <p id="basket-notice" class="error" role="alert" hidden></p>
                 </div>
                 <section id="confirmation" class="receipt" aria-labelledby="receipt-title" hidden>
                     <h2 id="receipt-title" tabindex="-1">Order placed</h2>
@@ -394,6 +419,11 @@
         </div>
         <p id="announcement" class="visually-hidden" role="status"></p>
     </main>
+    <a id="mobile-basket" class="mobile-basket" href="#cart" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#icon-basket"></use></svg>
+        <span>View basket <span id="mobile-basket-count"></span></span>
+        <strong id="mobile-basket-total"></strong>
+    </a>
     <dialog id="sign-in" aria-labelledby="sign-in-title">
         <div class="section-heading dialog-heading">
             <h2 id="sign-in-title">Sign in</h2>
