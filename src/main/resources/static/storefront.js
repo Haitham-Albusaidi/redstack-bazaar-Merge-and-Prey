@@ -1,6 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const basket = new Map();
 const filters = byId('filters');
+const categoryNav = filters.querySelector('.category-nav');
 const signIn = byId('sign-in');
 const signInForm = byId('sign-in-form');
 const signUp = byId('sign-up');
@@ -72,6 +73,7 @@ let receiptOwnerId = null;
 let placingOrder = false;
 let downloadingInvoice = false;
 let page = 0;
+let catalogAttemptPage = 0;
 let catalogRequest;
 let catalogSearchTimer;
 let adminReportRequest;
@@ -119,6 +121,17 @@ function element(tag, text, className) {
     return node;
 }
 
+function icon(name) {
+    const namespace = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(namespace, 'svg');
+    const use = document.createElementNS(namespace, 'use');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', '#icon-' + name);
+    svg.append(use);
+    return svg;
+}
+
 function button(label, action, accessibleName) {
     const control = element('button', label);
     control.type = 'button';
@@ -130,7 +143,7 @@ function button(label, action, accessibleName) {
 function message(id, text) {
     const node = byId(id);
     node.textContent = text;
-    node.hidden = !text;
+    if (id !== 'checkout-error') node.hidden = !text;
 }
 
 function money(amount) {
@@ -241,6 +254,8 @@ function clearAccount() {
     receipt = null;
     receiptOwnerId = null;
     byId('confirmation').hidden = true;
+    message('checkout-error', '');
+    message('basket-notice', '');
     updateAccount();
     renderBasket();
 }
@@ -356,6 +371,7 @@ signInForm.addEventListener('submit', async (event) => {
         updateAccount();
         renderBasket();
         message('checkout-error', '');
+        message('basket-notice', '');
         signIn.close();
         byId('announcement').textContent = 'Signed in as ' + user.fullName + '.';
         if (user.role === 'ADMIN') {
@@ -379,41 +395,54 @@ signInForm.addEventListener('submit', async (event) => {
     }
 });
 
-function changeQuantity(product, quantity, focusKey) {
+function changeQuantity(product, quantity) {
     if (placingOrder || !canShop()) return;
     if (quantity > 0) basket.set(product.id, { product, quantity });
     else basket.delete(product.id);
     message('checkout-error', '');
-    renderBasket(product.id, focusKey);
+    renderBasket();
     byId('announcement').textContent = product.name + (quantity ? ': ' + quantity + ' in basket.' : ' removed.');
 }
 
-function renderBasket(focusId, focusKey) {
+function renderBasket() {
     let count = 0;
     let subtotal = 0;
-    let focusTarget;
+    let blocked = false;
+    const cartItems = byId('cart-items');
+    const focusedControl = document.activeElement;
+    const hadLineFocus = cartItems.contains(focusedControl);
+    const focusIndex = hadLineFocus ? Array.from(cartItems.children).indexOf(focusedControl.closest('.cart-line')) : -1;
+    const focusKey = focusedControl.dataset.lineAction;
     const rows = [];
     for (const { product, quantity } of basket.values()) {
         count += quantity;
-        subtotal += Math.round(Number(product.price) * 1000) * quantity;
+        const lineTotal = Math.round(Number(product.price) * 1000) * quantity;
+        subtotal += lineTotal;
         const row = element('li', null, 'cart-line');
-        row.append(element('strong', product.name, 'line-title'));
+        const lineHeading = element('div', null, 'line-heading');
+        lineHeading.append(element('strong', product.name, 'line-title'), element('span', money(lineTotal / 1000), 'line-price'));
+        row.append(lineHeading);
         const controls = element('div', null, 'line-controls');
-        const decrease = button('−', () => changeQuantity(product, quantity - 1, 'decrease'), 'Decrease ' + product.name + ' quantity');
-        const increase = button('+', () => changeQuantity(product, quantity + 1, 'increase'), 'Increase ' + product.name + ' quantity');
-        const remove = button('Remove', () => changeQuantity(product, 0, 'remove'), 'Remove ' + product.name);
+        row.dataset.productId = product.id;
+        const decrease = button('−', () => changeQuantity(product, quantity - 1), 'Decrease ' + product.name + ' quantity');
+        const increase = button('+', () => changeQuantity(product, quantity + 1), 'Increase ' + product.name + ' quantity');
+        const remove = button('Remove', () => changeQuantity(product, 0), 'Remove ' + product.name);
+        decrease.dataset.lineAction = 'decrease';
+        increase.dataset.lineAction = 'increase';
+        remove.dataset.lineAction = 'remove';
         remove.className = 'remove';
         decrease.disabled = remove.disabled = placingOrder;
         increase.disabled = placingOrder || quantity >= product.stock;
         controls.append(decrease, element('span', quantity, 'line-quantity'), increase, remove);
         row.append(controls);
-        if (quantity > product.stock) row.append(element('p', 'Only ' + product.stock + ' available. Reduce the quantity to continue.', 'error'));
-        rows.push(row);
-        if (product.id === focusId) {
-            focusTarget = focusKey === 'increase' && !increase.disabled ? increase : decrease;
+        if (quantity > product.stock) {
+            blocked = true;
+            row.append(element('p', product.stock === 0 ? 'No longer available. Remove this item to continue.'
+                : `Only ${product.stock} available. Reduce the quantity to continue.`, 'error'));
         }
+        rows.push(row);
     }
-    byId('cart-items').replaceChildren(...rows);
+    cartItems.replaceChildren(...rows);
     byId('cart-empty').hidden = count > 0;
     const itemCount = count + (count === 1 ? ' item' : ' items');
     const cartLink = byId('cart-link');
@@ -422,30 +451,53 @@ function renderBasket(focusId, focusKey) {
     cartLink.setAttribute('aria-label', 'Basket, ' + itemCount);
     byId('cart-count').textContent = itemCount;
     byId('cart-total').textContent = money(subtotal / 1000);
+    byId('basket-summary').hidden = count === 0;
+    byId('mobile-basket').hidden = !canShop() || count === 0;
+    byId('mobile-basket-count').textContent = '· ' + itemCount;
+    byId('mobile-basket-total').textContent = money(subtotal / 1000);
     checkoutButton.textContent = placingOrder ? 'Placing order…' : account ? 'Place order' : 'Sign in to order';
-    checkoutButton.disabled = placingOrder || !canShop() || count === 0;
-    if (focusKey) {
-        const fallback = byId('cart-items').querySelector('button') || accountButton;
-        (focusTarget || fallback).focus();
+    checkoutButton.disabled = !canShop() || count === 0;
+    checkoutButton.setAttribute('aria-disabled', String(placingOrder || blocked));
+    byId('checkout-blocked').hidden = !blocked;
+    if (blocked) checkoutButton.setAttribute('aria-describedby', 'checkout-blocked');
+    else checkoutButton.removeAttribute('aria-describedby');
+    if (hadLineFocus) {
+        const productId = focusedControl.closest('.cart-line')?.dataset.productId;
+        const row = rows.find((item) => item.dataset.productId === productId) ?? rows[Math.min(focusIndex, rows.length - 1)];
+        const enabled = Array.from(row?.querySelectorAll('button:not(:disabled)') ?? []);
+        (enabled.find((control) => control.dataset.lineAction === focusKey) || enabled[0] || byId('cart')).focus();
     }
-    for (const add of byId('products').querySelectorAll('button')) {
+    for (const add of byId('products').querySelectorAll('.product-add')) {
         const product = add.product;
         const isStaff = account?.role === 'STAFF';
+        const quantity = basket.get(product.id)?.quantity ?? 0;
+        const isAtLimit = quantity >= product.stock;
         add.hidden = !isStaff && !canShop();
-        add.textContent = isStaff ? 'Scan stock' : 'Add to basket';
-        add.setAttribute('aria-label', isStaff ? 'Scan stock for ' + product.name : 'Add ' + product.name + ' to basket');
-        add.disabled = !isStaff && (placingOrder || (basket.get(product.id)?.quantity ?? 0) >= product.stock);
+        const label = isStaff ? 'Scan stock' : product.stock <= 0 ? 'Out of stock' : isAtLimit ? 'Limit reached' : 'Add to basket';
+        add.lastElementChild.textContent = label;
+        add.firstElementChild.hidden = isStaff || isAtLimit;
+        add.setAttribute('aria-label', label === 'Add to basket' ? 'Add to basket: ' + product.name : label + ': ' + product.name);
+        add.disabled = !isStaff && (placingOrder || isAtLimit);
+        const feedback = add.closest('.product-row').querySelector('.product-quantity');
+        feedback.hidden = !canShop() || quantity === 0;
+        feedback.textContent = quantity + ' in basket';
     }
 }
 
 function productRow(product) {
     const row = element('li', null, 'product-row');
-    const description = element('div');
+    row.tabIndex = -1;
+    const categoryArt = element('div', null, 'product-art');
+    categoryArt.dataset.category = product.category;
+    categoryArt.append(icon(categories[product.category] ? product.category.toLowerCase() : 'all'));
+    const description = element('div', null, 'product-copy');
     const stock = product.stock > 0 ? product.stock + ' in stock' : 'Out of stock';
     const metadata = element('p', null, 'product-meta');
     const availability = element('span', stock, 'stock-label');
     availability.dataset.available = String(product.stock > 0);
-    metadata.append(element('span', categories[product.category]), availability);
+    const feedback = element('span', null, 'product-quantity');
+    feedback.hidden = true;
+    metadata.append(element('span', categories[product.category]), availability, feedback);
     description.append(element('h3', product.name));
     if (product.description) description.append(element('p', product.description, 'product-description'));
     description.append(metadata);
@@ -458,19 +510,27 @@ function productRow(product) {
             return;
         }
         changeQuantity(product, (basket.get(product.id)?.quantity ?? 0) + 1);
-        if (add.disabled) byId('checkout').focus();
-    }, 'Add ' + product.name + ' to basket');
+        if (add.disabled) row.focus({ preventScroll: true });
+        const shortcut = byId('mobile-basket').getBoundingClientRect();
+        const control = add.getBoundingClientRect();
+        if (shortcut.height && control.bottom > shortcut.top && control.top < shortcut.bottom) {
+            add.scrollIntoView({ block: 'nearest' });
+        }
+    });
+    add.className = 'product-add';
+    add.replaceChildren(icon('plus'), element('span', 'Add to basket'));
     add.product = product;
     buy.append(element('strong', money(product.price), 'price'), add);
-    row.append(description, buy);
+    row.append(categoryArt, description, buy);
     return row;
 }
 
-async function loadCatalog(requestedPage = 0) {
+async function loadCatalog(requestedPage = 0, focusResults = false) {
     clearTimeout(catalogSearchTimer);
     catalogRequest?.abort();
     const request = new AbortController();
     catalogRequest = request;
+    catalogAttemptPage = requestedPage;
     const params = new URLSearchParams();
     for (const [name, value] of new FormData(filters)) {
         if (value.trim()) params.set(name, value.trim());
@@ -478,6 +538,8 @@ async function loadCatalog(requestedPage = 0) {
     params.set('page', requestedPage);
     params.set('size', 8);
     byId('catalog-retry').hidden = true;
+    byId('clear-filters').hidden = true;
+    byId('previous-page').disabled = byId('next-page').disabled = true;
     byId('catalog-status').textContent = 'Loading products…';
     byId('products').setAttribute('aria-busy', 'true');
     byId('results-count').textContent = '';
@@ -486,7 +548,7 @@ async function loadCatalog(requestedPage = 0) {
         const result = await response.json();
         if (request.signal.aborted) return;
         if (result.totalPages > 0 && requestedPage >= result.totalPages) {
-            return loadCatalog(result.totalPages - 1);
+            return loadCatalog(result.totalPages - 1, focusResults);
         }
         page = result.page;
         for (const product of result.content) {
@@ -495,18 +557,23 @@ async function loadCatalog(requestedPage = 0) {
         }
         byId('products').replaceChildren(...result.content.map(productRow));
         byId('results-count').textContent = result.totalElements + (result.totalElements === 1 ? ' product' : ' products');
-        byId('catalog-status').textContent = result.content.length ? '' : 'No products found. Try another search or category.';
+        const narrowed = params.has('q') || params.has('category');
+        byId('catalog-status').textContent = result.content.length ? '' : narrowed
+            ? 'No products match your search or category.' : 'No products are listed yet.';
+        byId('clear-filters').hidden = result.content.length > 0 || !narrowed;
         byId('pagination').hidden = result.totalPages < 2;
         byId('previous-page').disabled = page <= 0;
         byId('next-page').disabled = page >= result.totalPages - 1;
         byId('page-indicator').textContent = 'Page ' + (page + 1) + ' of ' + result.totalPages;
         renderBasket();
+        if (focusResults) byId('catalog').focus();
     } catch (error) {
         if (request.signal.aborted) return;
         byId('products').replaceChildren();
         byId('pagination').hidden = true;
         byId('catalog-status').textContent = 'Products could not be loaded. Check your connection and retry.';
         byId('catalog-retry').hidden = false;
+        if (focusResults) byId('catalog-retry').focus();
     } finally {
         if (!request.signal.aborted) byId('products').setAttribute('aria-busy', 'false');
     }
@@ -519,29 +586,56 @@ filters.addEventListener('submit', (event) => {
 filters.addEventListener('change', (event) => {
     if (event.target.matches('select')) loadCatalog();
 });
+function selectCategory(category) {
+    filters.elements.category.value = category;
+    for (const control of categoryNav.querySelectorAll('button')) {
+        control.setAttribute('aria-pressed', String(control.dataset.category === category));
+    }
+}
+categoryNav.addEventListener('click', (event) => {
+    const control = event.target.closest('button[data-category]');
+    if (!control || control.dataset.category === filters.elements.category.value) return;
+    selectCategory(control.dataset.category);
+    loadCatalog();
+});
+byId('clear-filters').addEventListener('click', () => {
+    filters.elements.q.value = '';
+    selectCategory('');
+    filters.elements.q.focus();
+    loadCatalog();
+});
 filters.elements.q.addEventListener('input', () => {
     clearTimeout(catalogSearchTimer);
     catalogRequest?.abort();
     catalogSearchTimer = setTimeout(loadCatalog, 220);
 });
-byId('catalog-retry').addEventListener('click', () => loadCatalog(page));
-byId('previous-page').addEventListener('click', () => loadCatalog(page - 1));
-byId('next-page').addEventListener('click', () => loadCatalog(page + 1));
+byId('catalog-retry').addEventListener('click', () => loadCatalog(catalogAttemptPage, true));
+byId('previous-page').addEventListener('click', () => loadCatalog(page - 1, true));
+byId('next-page').addEventListener('click', () => loadCatalog(page + 1, true));
+
+async function refreshBasketProducts() {
+    await Promise.all([...basket].map(async ([id, line]) => {
+        try {
+            const response = await api('/api/products/' + encodeURIComponent(id), { signal: AbortSignal.timeout(8000) });
+            line.product = await response.json();
+        } catch (error) {
+            if (error.status === 404) line.product = { ...line.product, stock: 0 };
+        }
+    }));
+    return [...basket.values()].some(({ product, quantity }) => quantity > product.stock);
+}
 
 checkoutButton.addEventListener('click', async () => {
-    if (placingOrder || !canShop() || !basket.size) return;
-    if (!account) return openSignIn();
+    if (checkoutButton.getAttribute('aria-disabled') === 'true' || !canShop() || !basket.size) return;
+    if (!account) return openSignIn('Sign in to return to your basket and place your order.');
     message('checkout-error', '');
-    if ([...basket.values()].some(({ product, quantity }) => quantity > product.stock)) {
-        message('checkout-error', 'Reduce the quantities for items with limited stock, then try again.');
-        return;
-    }
+    message('basket-notice', '');
     const items = [...basket].map(([productId, { quantity }]) => ({ productId, quantity }));
     placingOrder = true;
     updateAccount();
     renderBasket();
     try {
-        const response = await api('/api/orders', { method: 'POST', auth: authorization, body: { items } });
+        const response = await api('/api/orders', { method: 'POST', auth: authorization, body: { items }, signal: AbortSignal.timeout(15000) });
         const result = await response.json();
         receipt = result.invoice;
         receiptOwnerId = account.id;
@@ -558,13 +652,15 @@ checkoutButton.addEventListener('click', async () => {
         if (error.status === 401) {
             clearAccount();
             message('checkout-error', 'Sign in again to place your order. Your basket was kept.');
-        } else if (error.status === 409) {
-            message('checkout-error', error.message + ' Adjust your basket and try again.');
+        } else if (error.status === 409 || error.status === 404) {
+            const blocked = await refreshBasketProducts();
+            message('checkout-error', blocked ? 'Availability changed since you added these items.'
+                : 'Couldn’t confirm availability. Review your basket and try again.');
             loadCatalog(page);
-        } else if (error.status === 400 || error.status === 404) {
-            message('checkout-error', error.message + ' Check the items and quantities in your basket.');
+        } else if (error.status === 400) {
+            message('checkout-error', 'This order couldn’t be placed. Check the items and quantities in your basket.');
         } else {
-            message('checkout-error', 'Order confirmation is unavailable. Check your orders through the API before trying again.');
+            message('checkout-error', 'We couldn’t confirm your order. Check your order history in Profile before trying again.');
         }
     } finally {
         placingOrder = false;
@@ -599,15 +695,15 @@ downloadButton.addEventListener('click', async () => {
             authorization = null;
             account = null;
             byId('confirmation').hidden = true;
-            message('checkout-error', text);
+            message('basket-notice', text);
             updateAccount();
             renderBasket();
-            accountButton.focus();
         }
     } finally {
         downloadingInvoice = false;
         downloadButton.disabled = false;
         updateAccount();
+        if (!account) accountButton.focus();
     }
 });
 

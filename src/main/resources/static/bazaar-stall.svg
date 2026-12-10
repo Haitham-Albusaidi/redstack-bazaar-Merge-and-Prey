@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="280" viewBox="0 0 520 280" fill="none">
+  <defs>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 8 0" stroke="#e8ce7b" stroke-width="1" opacity=".25"/></pattern>
+  </defs>
+  <path d="M21 253h483M60 263h403" stroke="#a1b391" opacity=".45"/>
+  <path d="M84 248V108C84 56 127 18 179 18h181c53 0 95 38 95 90v140" stroke="#a1b391" opacity=".38"/>
+  <path d="M101 247V108c0-42 35-74 78-74h181c43 0 78 32 78 74v139" stroke="#a1b391" stroke-dasharray="2 6" opacity=".45"/>
+  <path d="M109 95v155m320-155v155" stroke="#c5ccab" stroke-width="3"/>
+  <path d="m113 55-35 38h381l-35-38Z" fill="#f5e5ad" stroke="#f5e5ad" stroke-linejoin="round"/>
+  <path d="M152 55h39l-18 38h-48Zm78 0h39v38h-48Zm78 0h39l18 38h-48Zm78 0h38l35 38h-47Z" fill="#a5b795"/>
+  <path d="M78 93h381v8a24 24 0 0 1-47 0 24 24 0 0 1-47 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-48 0 24 24 0 0 1-47 0Z" fill="#e6c976"/>
+  <path d="M125 93h48v8a24 24 0 0 1-48 0Zm96 0h48v8a24 24 0 0 1-48 0Zm96 0h48v8a24 24 0 0 1-48 0Zm95 0h47v8a24 24 0 0 1-47 0Z" fill="#89a285"/>
+  <path d="M98 203h341v13H98z" fill="#e6c976"/>
+  <path d="M110 216h318v35H110z" fill="url(#hatch)" stroke="#a1b391"/>
+  <path d="M135 247v-27h267v27" stroke="#a1b391"/>
+  <g stroke="#f6e9bb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m150 139-21 12 8 20 12-5v36h35v-36l12 5 8-20-21-12c-2 6-9 10-16 10s-15-4-17-10Z" fill="#355c47"/>
+    <path d="M149 193h35" opacity=".55"/>
+    <rect x="222" y="153" width="48" height="49" rx="7" fill="#355c47"/>
+    <circle cx="246" cy="180" r="12"/><path d="M242 180h8m-15-20h3"/>
+    <path d="M293 181v-13a9 9 0 0 1 9-9h24a9 9 0 0 1 9 9v13m-36 16-2 5m32-5 2 5M301 183v3h26v-3a7 7 0 1 1 14 0v14h-54v-14a7 7 0 1 1 14 0Z" fill="#355c47"/>
+    <path d="m384 157 22 12v23l-22 11-22-11v-23l22-12Zm-22 12 22 12 22-12m-22 12v22m-11-40 22 12" fill="#355c47"/>
+  </g>
+  <path d="M50 140v16m-8-8h16m409 20v14m-7-7h14M66 209v8m-4-4h8" stroke="#e8ce7b" stroke-linecap="round"/>
+</svg>
