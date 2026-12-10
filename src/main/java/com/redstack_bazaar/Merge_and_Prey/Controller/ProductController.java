@@ -24,13 +24,13 @@ public class ProductController {
 
     @GetMapping
     public ProductPageResponse search(
-            @RequestParam(required = false) Category category,
-            @RequestParam(required = false, name = "q") String q,
-            @RequestParam(required = false) BigDecimal minPrice,
-            @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) String sort
+            @RequestParam(name = "category", required = false) Category category,
+            @RequestParam(name = "q", required = false) String q,
+            @RequestParam(name = "minPrice", required = false) BigDecimal minPrice,
+            @RequestParam(name = "maxPrice", required = false) BigDecimal maxPrice,
+            @RequestParam(name = "page", required = false) Integer page,
+            @RequestParam(name = "size", required = false) Integer size,
+            @RequestParam(name = "sort", required = false) String sort
     ) {
         return catalogService.searchPublicProducts(
                 category,
